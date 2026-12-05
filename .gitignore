@@ -486,3 +486,5 @@ $RECYCLE.BIN/
 /docs/modules
 /instrunctions
 /.markdownlint.json
+/App/App.UI.Web/Copy.json
+/learn about docker.txt
