@@ -176,6 +176,8 @@
                 isEdit ? 'Edit overtimeType' : 'Add overtimeType'
             );
 
+            $('#Mode').val(isEdit ? '1' : '0');
+
             setReadonly(isEdit);
             const modal = bootstrap.Modal.getOrCreateInstance(
                 document.getElementById('overtimeTypeModal')
@@ -382,6 +384,7 @@
             });
 
             $('#add-new').on('click', function () {
+                resetForm();
                 showModal(false);
             });
              $('#save-button').on('click', function () {
@@ -490,6 +493,8 @@
         }
         function resetForm() {
             $('#overtimeTypeForm')[0].reset();
+            $('#Mode').val('0');
+            setReadonly(false);
         }
     </script>
 }
