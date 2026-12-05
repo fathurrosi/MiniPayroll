@@ -1,5 +1,6 @@
 ﻿using App.Application.Interfaces.Repositories;
 using App.Application.Interfaces.Services;
+using App.Application.Interfaces.Services.Payroll;
 using App.Domain.Entities;
 using App.Domain.Enums;
 using App.Domain.Models.Dto;
@@ -13,7 +14,7 @@ using System.Text;
 
 namespace App.Infrastructure.Services.Payroll
 {
-    public class PayrollService
+    public class PayrollService : IPayrollService
     {
         private readonly IMapper _mapper;
         private readonly IGenericRepository<TblOvertimeCalculation> _overtimeCalculationRepo;        
