@@ -1,5 +1,501 @@
-﻿@*
-    For more information on enabling MVC for empty projects, visit https://go.microsoft.com/fwlink/?LinkID=397860
-*@
+﻿@using App.Domain.Models
+@using App.Domain.Models.Dto.Masters
+@model PageModel<BpjsKesehatanDto>
 @{
+    ViewData["Title"] = Model.Title;
+}
+
+@Html.AntiForgeryToken()
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="card shadow-sm full-height-card">
+            <div class="card-header py-2 px-3 bg-light">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <h6 class="mb-0 fw-semibold">
+                        <i class="fa-solid fa-heart-pulse text-danger me-1"></i>
+                        @Model.Title
+                    </h6>
+
+                    <ul class="nav nav-pills nav-pills-sm gap-1" id="bpjsTabs" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active py-1 px-3" id="kesehatan-tab" data-bs-toggle="tab" data-bs-target="#tab-kesehatan" type="button" role="tab">
+                                <i class="fa-solid fa-hospital me-1"></i> BPJS Kesehatan
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link py-1 px-3" id="ketenagakerjaan-tab" data-bs-toggle="tab" data-bs-target="#tab-ketenagakerjaan" type="button" role="tab">
+                                <i class="fa-solid fa-shield-halved me-1"></i> BPJS Ketenagakerjaan
+                            </button>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="card-body p-2">
+                <div class="tab-content" id="bpjsTabContent">
+                    <!-- TAB 1: BPJS Kesehatan -->
+                    <div class="tab-pane fade show active" id="tab-kesehatan" role="tabpanel">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <small class="text-muted">Konfigurasi tarif iuran BPJS Kesehatan (rate dalam desimal, misal <code>0.01</code> = 1%).</small>
+                            <div class="d-flex gap-2">
+                                <button id="add-kesehatan" class="btn btn-sm btn-primary">
+                                    <i class="fa-solid fa-plus me-1"></i> Add New
+                                </button>
+                                <button id="kes-csv-export" class="btn btn-sm btn-outline-success">
+                                    <i class="fa-solid fa-file-excel me-1"></i> Export CSV
+                                </button>
+                                <button id="kes-pdf-export" class="btn btn-sm btn-outline-danger">
+                                    <i class="fa-solid fa-file-pdf me-1"></i> Export PDF
+                                </button>
+                            </div>
+                        </div>
+                        <div class="table-responsive">
+                            <table id="kesehatan-table" class="table table-sm table-striped table-hover align-middle w-100 mb-0"></table>
+                        </div>
+                    </div>
+
+                    <!-- TAB 2: BPJS Ketenagakerjaan -->
+                    <div class="tab-pane fade" id="tab-ketenagakerjaan" role="tabpanel">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <small class="text-muted">Konfigurasi tarif iuran JHT, JP, JKK, dan JKM (rate dalam desimal, misal <code>0.02</code> = 2%).</small>
+                            <div class="d-flex gap-2">
+                                <button id="add-ketenagakerjaan" class="btn btn-sm btn-primary">
+                                    <i class="fa-solid fa-plus me-1"></i> Add New
+                                </button>
+                                <button id="tk-csv-export" class="btn btn-sm btn-outline-success">
+                                    <i class="fa-solid fa-file-excel me-1"></i> Export CSV
+                                </button>
+                                <button id="tk-pdf-export" class="btn btn-sm btn-outline-danger">
+                                    <i class="fa-solid fa-file-pdf me-1"></i> Export PDF
+                                </button>
+                            </div>
+                        </div>
+                        <div class="table-responsive">
+                            <table id="ketenagakerjaan-table" class="table table-sm table-striped table-hover align-middle w-100 mb-0"></table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal BPJS Kesehatan -->
+<div class="modal fade" id="kesehatanModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-light py-3">
+                <h5 class="modal-title fs-6 fw-bold text-secondary">
+                    <i class="fa-solid fa-hospital text-primary me-2"></i>
+                    <span id="kesModalTitle">Add BPJS Kesehatan</span>
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <form id="kesehatanForm" autocomplete="off">
+                    <input type="hidden" id="Kes_Id" name="Item.Id" value="0" />
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Employee Rate (desimal)</label>
+                            <input type="number" step="0.0001" min="0" max="1" id="Kes_EmployeeRate" name="Item.EmployeeRate" class="form-control" placeholder="0.0100" required />
+                            <small class="text-muted">Contoh: 0.01 = 1%</small>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Company Rate (desimal)</label>
+                            <input type="number" step="0.0001" min="0" max="1" id="Kes_CompanyRate" name="Item.CompanyRate" class="form-control" placeholder="0.0400" required />
+                            <small class="text-muted">Contoh: 0.04 = 4%</small>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Salary Cap (IDR)</label>
+                            <input type="number" step="0.01" min="0" id="Kes_SalaryCap" name="Item.SalaryCap" class="form-control" placeholder="12000000" required />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Effective Date</label>
+                            <input type="date" id="Kes_EffectiveDate" name="Item.EffectiveDate" class="form-control" required />
+                        </div>
+                        <div class="col-md-12">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="Kes_IsActive" name="Item.IsActive" value="true" checked />
+                                <label class="form-check-label fw-semibold" for="Kes_IsActive">Is Active</label>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer bg-light py-2">
+                <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button id="save-kesehatan-btn" type="button" class="btn btn-sm btn-primary">
+                    <i class="fa-solid fa-floppy-disk me-1"></i> Save
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal BPJS Ketenagakerjaan -->
+<div class="modal fade" id="ketenagakerjaanModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-light py-3">
+                <h5 class="modal-title fs-6 fw-bold text-secondary">
+                    <i class="fa-solid fa-shield-halved text-primary me-2"></i>
+                    <span id="tkModalTitle">Add BPJS Ketenagakerjaan</span>
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <form id="ketenagakerjaanForm" autocomplete="off">
+                    <input type="hidden" id="Tk_Id" name="Item.Id" value="0" />
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">JHT Employee Rate (desimal)</label>
+                            <input type="number" step="0.0001" min="0" max="1" id="Tk_JhtEmployeeRate" name="Item.JhtEmployeeRate" class="form-control" placeholder="0.0200" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">JHT Company Rate (desimal)</label>
+                            <input type="number" step="0.0001" min="0" max="1" id="Tk_JhtCompanyRate" name="Item.JhtCompanyRate" class="form-control" placeholder="0.0370" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">JP Employee Rate (desimal)</label>
+                            <input type="number" step="0.0001" min="0" max="1" id="Tk_JpEmployeeRate" name="Item.JpEmployeeRate" class="form-control" placeholder="0.0100" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">JP Company Rate (desimal)</label>
+                            <input type="number" step="0.0001" min="0" max="1" id="Tk_JpCompanyRate" name="Item.JpCompanyRate" class="form-control" placeholder="0.0200" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">JKK Company Rate (desimal)</label>
+                            <input type="number" step="0.0001" min="0" max="1" id="Tk_JkkCompanyRate" name="Item.JkkCompanyRate" class="form-control" placeholder="0.0124" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">JKM Company Rate (desimal)</label>
+                            <input type="number" step="0.0001" min="0" max="1" id="Tk_JkmCompanyRate" name="Item.JkmCompanyRate" class="form-control" placeholder="0.0030" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">JP Salary Cap (IDR, opsional)</label>
+                            <input type="number" step="0.01" min="0" id="Tk_SalaryCap" name="Item.SalaryCap" class="form-control" placeholder="Kosong = tanpa batas" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Effective Date</label>
+                            <input type="date" id="Tk_EffectiveDate" name="Item.EffectiveDate" class="form-control" required />
+                        </div>
+                        <div class="col-md-12">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="Tk_IsActive" name="Item.IsActive" value="true" checked />
+                                <label class="form-check-label fw-semibold" for="Tk_IsActive">Is Active</label>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer bg-light py-2">
+                <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button id="save-ketenagakerjaan-btn" type="button" class="btn btn-sm btn-primary">
+                    <i class="fa-solid fa-floppy-disk me-1"></i> Save
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        let kesTable, tkTable;
+
+        function formatPct(val) {
+            if (val === null || val === undefined) return '-';
+            return `${(Number(val) * 100).toFixed(2)}%`;
+        }
+
+        function formatIdr(val) {
+            if (val === null || val === undefined) return '-';
+            return `Rp ${Number(val).toLocaleString('id-ID', { minimumFractionDigits: 2 })}`;
+        }
+
+        function renderStatus(val) {
+            return val
+                ? '<span class="badge bg-success">Active</span>'
+                : '<span class="badge bg-danger">Inactive</span>';
+        }
+
+        function showKesehatanModal(id) {
+            $('#kesehatanForm')[0].reset();
+            $('#Kes_Id').val('0');
+            $('#Kes_IsActive').prop('checked', true);
+            $('#kesModalTitle').text(id ? 'Edit BPJS Kesehatan' : 'Add BPJS Kesehatan');
+
+            if (!id) {
+                $('#Kes_EffectiveDate').val(new Date().toISOString().split('T')[0]);
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('kesehatanModal')).show();
+            } else {
+                $.get('@Url.Action("GetDataKesehatan", "Bpjs")', { id: id }, function (data) {
+                    if (!data) return;
+                    $('#Kes_Id').val(data.id);
+                    $('#Kes_EmployeeRate').val(data.employeeRate);
+                    $('#Kes_CompanyRate').val(data.companyRate);
+                    $('#Kes_SalaryCap').val(data.salaryCap);
+                    $('#Kes_EffectiveDate').val(data.effectiveDate);
+                    $('#Kes_IsActive').prop('checked', data.isActive === true);
+                    bootstrap.Modal.getOrCreateInstance(document.getElementById('kesehatanModal')).show();
+                });
+            }
+        }
+
+        function saveKesehatan() {
+            const form = $('#kesehatanForm')[0];
+            if (!form.reportValidity()) return;
+
+            const formData = new FormData(form);
+            if (!$('#Kes_IsActive').is(':checked')) {
+                formData.set('Item.IsActive', 'false');
+            }
+
+            $.ajax({
+                type: 'POST',
+                url: '@Url.Action("SaveKesehatanAsync", "Bpjs")',
+                data: formData,
+                processData: false,
+                contentType: false,
+                headers: { 'RequestVerificationToken': $('input[name="__RequestVerificationToken"]').val() },
+                beforeSend: () => $('#save-kesehatan-btn').prop('disabled', true),
+                success: function (res) {
+                    if (res.success) {
+                        notify.success(res.message);
+                        kesTable.ajax.reload(null, false);
+                        bootstrap.Modal.getInstance(document.getElementById('kesehatanModal'))?.hide();
+                    } else {
+                        notify.warning(res.message);
+                    }
+                },
+                error: function (xhr) {
+                    if (xhr.status === 401 || xhr.status === 403) return;
+                    notify.error('Gagal menyimpan konfigurasi BPJS Kesehatan.');
+                },
+                complete: () => $('#save-kesehatan-btn').prop('disabled', false)
+            });
+        }
+
+        function deleteKesehatan(id) {
+            $.ajax({
+                url: '@Url.Action("DeleteKesehatan", "Bpjs")',
+                type: 'DELETE',
+                data: { id: id },
+                headers: { 'RequestVerificationToken': $('input[name="__RequestVerificationToken"]').val() },
+                success: function (res) {
+                    if (res.success) {
+                        notify.success(res.message);
+                        kesTable.ajax.reload(null, false);
+                    } else {
+                        notify.warning(res.message);
+                    }
+                },
+                error: function (xhr) {
+                    if (xhr.status === 401 || xhr.status === 403) return;
+                    notify.error('Gagal menghapus konfigurasi BPJS Kesehatan.');
+                }
+            });
+        }
+
+        function showKetenagakerjaanModal(id) {
+            $('#ketenagakerjaanForm')[0].reset();
+            $('#Tk_Id').val('0');
+            $('#Tk_IsActive').prop('checked', true);
+            $('#tkModalTitle').text(id ? 'Edit BPJS Ketenagakerjaan' : 'Add BPJS Ketenagakerjaan');
+
+            if (!id) {
+                $('#Tk_EffectiveDate').val(new Date().toISOString().split('T')[0]);
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('ketenagakerjaanModal')).show();
+            } else {
+                $.get('@Url.Action("GetDataKetenagakerjaan", "Bpjs")', { id: id }, function (data) {
+                    if (!data) return;
+                    $('#Tk_Id').val(data.id);
+                    $('#Tk_JhtEmployeeRate').val(data.jhtEmployeeRate ?? '');
+                    $('#Tk_JhtCompanyRate').val(data.jhtCompanyRate ?? '');
+                    $('#Tk_JpEmployeeRate').val(data.jpEmployeeRate ?? '');
+                    $('#Tk_JpCompanyRate').val(data.jpCompanyRate ?? '');
+                    $('#Tk_JkkCompanyRate').val(data.jkkCompanyRate ?? '');
+                    $('#Tk_JkmCompanyRate').val(data.jkmCompanyRate ?? '');
+                    $('#Tk_SalaryCap').val(data.salaryCap ?? '');
+                    $('#Tk_EffectiveDate').val(data.effectiveDate);
+                    $('#Tk_IsActive').prop('checked', data.isActive === true);
+                    bootstrap.Modal.getOrCreateInstance(document.getElementById('ketenagakerjaanModal')).show();
+                });
+            }
+        }
+
+        function saveKetenagakerjaan() {
+            const form = $('#ketenagakerjaanForm')[0];
+            if (!form.reportValidity()) return;
+
+            const formData = new FormData(form);
+            if (!$('#Tk_IsActive').is(':checked')) {
+                formData.set('Item.IsActive', 'false');
+            }
+
+            $.ajax({
+                type: 'POST',
+                url: '@Url.Action("SaveKetenagakerjaanAsync", "Bpjs")',
+                data: formData,
+                processData: false,
+                contentType: false,
+                headers: { 'RequestVerificationToken': $('input[name="__RequestVerificationToken"]').val() },
+                beforeSend: () => $('#save-ketenagakerjaan-btn').prop('disabled', true),
+                success: function (res) {
+                    if (res.success) {
+                        notify.success(res.message);
+                        tkTable.ajax.reload(null, false);
+                        bootstrap.Modal.getInstance(document.getElementById('ketenagakerjaanModal'))?.hide();
+                    } else {
+                        notify.warning(res.message);
+                    }
+                },
+                error: function (xhr) {
+                    if (xhr.status === 401 || xhr.status === 403) return;
+                    notify.error('Gagal menyimpan konfigurasi BPJS Ketenagakerjaan.');
+                },
+                complete: () => $('#save-ketenagakerjaan-btn').prop('disabled', false)
+            });
+        }
+
+        function deleteKetenagakerjaan(id) {
+            $.ajax({
+                url: '@Url.Action("DeleteKetenagakerjaan", "Bpjs")',
+                type: 'DELETE',
+                data: { id: id },
+                headers: { 'RequestVerificationToken': $('input[name="__RequestVerificationToken"]').val() },
+                success: function (res) {
+                    if (res.success) {
+                        notify.success(res.message);
+                        tkTable.ajax.reload(null, false);
+                    } else {
+                        notify.warning(res.message);
+                    }
+                },
+                error: function (xhr) {
+                    if (xhr.status === 401 || xhr.status === 403) return;
+                    notify.error('Gagal menghapus konfigurasi BPJS Ketenagakerjaan.');
+                }
+            });
+        }
+
+        $(document).ready(function () {
+            const sharedDom =
+                "<'row align-items-center mb-2'" +
+                    "<'col-sm-6 d-flex align-items-center'l>" +
+                    "<'col-sm-6 d-flex justify-content-end'f>" +
+                ">" +
+                "B" +
+                "rt" +
+                "<'row align-items-center mt-2'" +
+                    "<'col-sm-5'i>" +
+                    "<'col-sm-7'p>" +
+                ">";
+
+            kesTable = $('#kesehatan-table').DataTable({
+                processing: true,
+                serverSide: true,
+                responsive: true,
+                autoWidth: false,
+                ajax: {
+                    url: '@Url.Action("GetListKesehatan", "Bpjs")',
+                    type: 'POST',
+                    contentType: 'application/json',
+                    data: d => JSON.stringify(d)
+                },
+                columnDefs: [{ targets: -1, className: 'not-export' }],
+                columns: [
+                    { data: 'employeeRate', title: 'Employee Rate', className: 'text-end', render: formatPct },
+                    { data: 'companyRate', title: 'Company Rate', className: 'text-end', render: formatPct },
+                    { data: 'salaryCap', title: 'Salary Cap', className: 'text-end', render: formatIdr },
+                    { data: 'effectiveDate', title: 'Effective Date', className: 'text-center' },
+                    { data: 'isActive', title: 'Status', className: 'text-center', render: renderStatus },
+                    {
+                        data: null,
+                        title: 'Action',
+                        orderable: false,
+                        searchable: false,
+                        className: 'text-center action-col',
+                        width: '100px',
+                        render: (d, t, row) => `
+                            <div class="d-flex justify-content-center align-items-center gap-1">
+                                <a href="javascript:void(0)" onclick="showKesehatanModal(${row.id})" class="text-primary fs-6 p-1" title="Edit">
+                                    <i class="fa-solid fa-pen-to-square"></i>
+                                </a>
+                                <a href="javascript:void(0)" onclick="confirmDelete(() => deleteKesehatan(${row.id}))" class="text-danger fs-6 p-1" title="Delete">
+                                    <i class="fa-solid fa-trash"></i>
+                                </a>
+                            </div>`
+                    }
+                ],
+                dom: sharedDom,
+                buttons: [
+                    { extend: 'csvHtml5', className: 'btn-kes-csv d-none', title: 'BPJS Kesehatan', exportOptions: { columns: ':not(.not-export)' } },
+                    { extend: 'pdfHtml5', className: 'btn-kes-pdf d-none', title: 'BPJS Kesehatan', exportOptions: { columns: ':not(.not-export)' } }
+                ]
+            });
+
+            tkTable = $('#ketenagakerjaan-table').DataTable({
+                processing: true,
+                serverSide: true,
+                responsive: true,
+                autoWidth: false,
+                ajax: {
+                    url: '@Url.Action("GetListKetenagakerjaan", "Bpjs")',
+                    type: 'POST',
+                    contentType: 'application/json',
+                    data: d => JSON.stringify(d)
+                },
+                columnDefs: [{ targets: -1, className: 'not-export' }],
+                columns: [
+                    { data: 'jhtEmployeeRate', title: 'JHT Emp', className: 'text-end', render: formatPct },
+                    { data: 'jhtCompanyRate', title: 'JHT Comp', className: 'text-end', render: formatPct },
+                    { data: 'jpEmployeeRate', title: 'JP Emp', className: 'text-end', render: formatPct },
+                    { data: 'jpCompanyRate', title: 'JP Comp', className: 'text-end', render: formatPct },
+                    { data: 'jkkCompanyRate', title: 'JKK Comp', className: 'text-end', render: formatPct },
+                    { data: 'jkmCompanyRate', title: 'JKM Comp', className: 'text-end', render: formatPct },
+                    { data: 'salaryCap', title: 'JP Cap', className: 'text-end', render: formatIdr },
+                    { data: 'effectiveDate', title: 'Effective Date', className: 'text-center' },
+                    { data: 'isActive', title: 'Status', className: 'text-center', render: renderStatus },
+                    {
+                        data: null,
+                        title: 'Action',
+                        orderable: false,
+                        searchable: false,
+                        className: 'text-center action-col',
+                        width: '100px',
+                        render: (d, t, row) => `
+                            <div class="d-flex justify-content-center align-items-center gap-1">
+                                <a href="javascript:void(0)" onclick="showKetenagakerjaanModal(${row.id})" class="text-primary fs-6 p-1" title="Edit">
+                                    <i class="fa-solid fa-pen-to-square"></i>
+                                </a>
+                                <a href="javascript:void(0)" onclick="confirmDelete(() => deleteKetenagakerjaan(${row.id}))" class="text-danger fs-6 p-1" title="Delete">
+                                    <i class="fa-solid fa-trash"></i>
+                                </a>
+                            </div>`
+                    }
+                ],
+                dom: sharedDom,
+                buttons: [
+                    { extend: 'csvHtml5', className: 'btn-tk-csv d-none', title: 'BPJS Ketenagakerjaan', exportOptions: { columns: ':not(.not-export)' } },
+                    { extend: 'pdfHtml5', className: 'btn-tk-pdf d-none', title: 'BPJS Ketenagakerjaan', exportOptions: { columns: ':not(.not-export)' } }
+                ]
+            });
+
+            $('button[data-bs-toggle="tab"]').on('shown.bs.tab', function () {
+                $.fn.dataTable.tables({ visible: true, api: true }).columns.adjust();
+            });
+
+            $('#kes-csv-export').on('click', () => $('.btn-kes-csv').trigger('click'));
+            $('#kes-pdf-export').on('click', () => $('.btn-kes-pdf').trigger('click'));
+            $('#tk-csv-export').on('click', () => $('.btn-tk-csv').trigger('click'));
+            $('#tk-pdf-export').on('click', () => $('.btn-tk-pdf').trigger('click'));
+
+            $('#add-kesehatan').on('click', () => showKesehatanModal());
+            $('#save-kesehatan-btn').on('click', saveKesehatan);
+
+            $('#add-ketenagakerjaan').on('click', () => showKetenagakerjaanModal());
+            $('#save-ketenagakerjaan-btn').on('click', saveKetenagakerjaan);
+        });
+    </script>
 }

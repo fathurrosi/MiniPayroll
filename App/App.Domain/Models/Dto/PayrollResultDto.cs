@@ -56,6 +56,8 @@ namespace App.Domain.Models.Dto
          
         public decimal? NetSalary { get; set; }
 
- 
+        public decimal? BpjsKesehatanCompany { get; set; }
+
+        public decimal? BpjsKetenagakerjaanCompany { get; set; }
     }
 }

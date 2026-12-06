@@ -227,6 +227,43 @@
                 background-color: rgba(0, 0, 0, 0.08);
                 transform: scale(1.18);
             }
+
+            
+            /* Fix DataTables length select: arrow di kanan + pagination lebih lebar */
+            .dataTables_wrapper .dataTables_length select,
+            .dt-container .dt-length select {
+                min-height: 32px;
+                width: 85px !important;
+                min-width: 85px !important;
+                padding: 0 2rem 0 0.75rem !important;
+                text-align: left !important;
+                -webkit-appearance: none;
+                -moz-appearance: none;
+                appearance: none;
+                background-color: #fff;
+                background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23343a40' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e") !important;
+                background-repeat: no-repeat !important;
+                background-position: right 0.6rem center !important;
+                background-size: 12px 12px !important;
+            }
+
+            /* Pagination box lebih lebar */
+            .dataTables_wrapper .dataTables_paginate .paginate_button,
+            .dt-container .dt-paging .dt-paging-button,
+            .dt-container .dt-paging button,
+            .pagination .page-link {
+                min-width: 42px;
+                padding: 0.4rem 0.9rem !important;
+            }
+
+                .dataTables_wrapper .dataTables_paginate .paginate_button.previous,
+                .dataTables_wrapper .dataTables_paginate .paginate_button.next,
+                .dt-container .dt-paging .dt-paging-button.previous,
+                .dt-container .dt-paging .dt-paging-button.next,
+                .pagination .page-item:first-child .page-link,
+                .pagination .page-item:last-child .page-link {
+                    min-width: 80px;
+                }
     </style>
 
 </head>

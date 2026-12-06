@@ -97,80 +97,109 @@ namespace App.Infrastructure.Services.Payroll
                 input.Allowance +
                 input.Overtime;
 
+            // Dasar perhitungan BPJS: Gaji Pokok + Tunjangan Tetap (tidak termasuk lembur)
+            decimal bpjsBasis = input.BasicSalary + input.Allowance;
+
             // =========================
             // 1. Load Config
             // =========================
-
-
-            var bpjsKesehatanList = await _BpjskesehatantRepo.GetListAsync();
+            var bpjsKesehatanList = await _BpjskesehatantRepo.GetListAsync(x => x.IsActive);
             var bpjsKes = bpjsKesehatanList.OrderByDescending(x => x.EffectiveDate).FirstOrDefault();
 
-            var bpjsTkList = await _BpjsketenagakerjaanRepo.GetListAsync();
+            var bpjsTkList = await _BpjsketenagakerjaanRepo.GetListAsync(x => x.IsActive);
             var bpjsTk = bpjsTkList.OrderByDescending(x => x.EffectiveDate).FirstOrDefault();
 
-            var biayaJabatanList = await _BiayaJabatanRepo.GetListAsync();
+            var biayaJabatanList = await _BiayaJabatanRepo.GetListAsync(x => x.IsActive == true);
             var biayaCfg = biayaJabatanList.OrderByDescending(x => x.EffectiveDate).FirstOrDefault();
+
             // =========================
             // 2. BPJS Kesehatan
             // =========================
-            decimal baseSalary = Math.Min(gross, bpjsKes.SalaryCap);
-            decimal bpjsKesehatan = baseSalary * bpjsKes.EmployeeRate;
+            decimal baseSalaryKes = bpjsKes != null ? Math.Min(bpjsBasis, bpjsKes.SalaryCap) : 0m;
+            decimal bpjsKesehatan = bpjsKes != null ? Math.Round(baseSalaryKes * bpjsKes.EmployeeRate, 2) : 0m;
+            decimal bpjsKesehatanCompany = bpjsKes != null ? Math.Round(baseSalaryKes * bpjsKes.CompanyRate, 2) : 0m;
 
             // =========================
-            // 3. BPJS TK
+            // 3. BPJS Ketenagakerjaan
             // =========================
-            decimal jht = gross * bpjsTk.JhtEmployeeRate.Value;
-            decimal jp = gross * bpjsTk.JpEmployeeRate.Value;
+            decimal jht = bpjsTk != null ? Math.Round(bpjsBasis * (bpjsTk.JhtEmployeeRate ?? 0m), 2) : 0m;
+            decimal jhtCompany = bpjsTk != null ? Math.Round(bpjsBasis * (bpjsTk.JhtCompanyRate ?? 0m), 2) : 0m;
+
+            decimal jpBasis = (bpjsTk?.SalaryCap.HasValue == true && bpjsTk.SalaryCap.Value > 0)
+                ? Math.Min(bpjsBasis, bpjsTk.SalaryCap.Value)
+                : bpjsBasis;
+            decimal jp = bpjsTk != null ? Math.Round(jpBasis * (bpjsTk.JpEmployeeRate ?? 0m), 2) : 0m;
+            decimal jpCompany = bpjsTk != null ? Math.Round(jpBasis * (bpjsTk.JpCompanyRate ?? 0m), 2) : 0m;
+
+            decimal jkkCompany = bpjsTk != null ? Math.Round(bpjsBasis * (bpjsTk.JkkCompanyRate ?? 0m), 2) : 0m;
+            decimal jkmCompany = bpjsTk != null ? Math.Round(bpjsBasis * (bpjsTk.JkmCompanyRate ?? 0m), 2) : 0m;
 
             decimal bpjsTkTotal = jht + jp;
+            decimal bpjsTkCompanyTotal = jhtCompany + jpCompany + jkkCompany + jkmCompany;
 
             // =========================
-            // 4. Biaya Jabatan
+            // 4. Taxable Gross & Biaya Jabatan
             // =========================
-            decimal biayaJabatan =
-                Math.Min(gross * biayaCfg.Rate.Value, biayaCfg.MaxMonthly.Value);
+            // BPJS Kesehatan (4%), JKK, dan JKM porsi perusahaan menambah penghasilan bruto pajak
+            decimal taxableGross = gross + bpjsKesehatanCompany + jkkCompany + jkmCompany;
+
+            decimal biayaJabatan = biayaCfg != null
+                ? Math.Round(Math.Min(taxableGross * (biayaCfg.Rate ?? 0m), biayaCfg.MaxMonthly ?? 0m), 2)
+                : 0m;
 
             // =========================
             // 5. Tax Base (Annual)
             // =========================
-            decimal deductionMonthly =
-                bpjsKesehatan +
+            // Pengurang PKP: JHT karyawan + JP karyawan + Biaya Jabatan (BPJS Kesehatan karyawan tidak mengurangi PKP)
+            decimal taxDeductionMonthly =
                 bpjsTkTotal +
                 biayaJabatan;
 
-            decimal netMonthlyBeforeTax =
-                gross - deductionMonthly;
+            decimal netMonthlyTaxable =
+                Math.Max(0m, taxableGross - taxDeductionMonthly);
 
             decimal netAnnual =
-                netMonthlyBeforeTax * 12;
+                netMonthlyTaxable * 12;
 
             // =========================
             // 6. PKP
             // =========================
             decimal ptkp = await GetPTKPAsync(input.EmployeeId);
 
-            decimal pkp = Math.Max(0, netAnnual - ptkp);
+            decimal pkp = Math.Max(0m, netAnnual - ptkp);
 
             // =========================
             // 7. PPh21
             // =========================
             decimal annualTax = CalculatePPh21(pkp);
 
-            decimal monthlyTax = annualTax / 12;
+            decimal monthlyTax = Math.Round(annualTax / 12m, 2);
 
             // =========================
-            // 8. Net Salary
+            // 8. Net Salary (Take-Home Pay)
             // =========================
+            decimal totalDeduction =
+                bpjsKesehatan +
+                bpjsTkTotal +
+                monthlyTax +
+                input.AttendanceDeduction;
+
             decimal netSalary =
-                netMonthlyBeforeTax - monthlyTax - input.AttendanceDeduction;
+                gross - totalDeduction;
 
             return new PayrollResultDto
             {
+                BasicSalary = input.BasicSalary,
+                Allowance = input.Allowance,
+                Overtime = input.Overtime,
                 GrossSalary = gross,
                 Bpjskesehatan = bpjsKesehatan,
                 Bpjsketenagakerjaan = bpjsTkTotal,
+                BpjsKesehatanCompany = bpjsKesehatanCompany,
+                BpjsKetenagakerjaanCompany = bpjsTkCompanyTotal,
                 BiayaJabatan = biayaJabatan,
                 Pph21 = monthlyTax,
+                TotalDeduction = totalDeduction,
                 NetSalary = netSalary
             };
         }
@@ -338,13 +367,19 @@ decimal cappedMonthly = Math.Min(monthly, biaya.MaxMonthly);
 
                 await _payrollResultRepo.AddAsync(new TblPayrollResult
                 {
+                    PayrollRunId = run.Id,
                     EmployeeId = emp.EmployeeId,
+                    BasicSalary = result.BasicSalary,
+                    Allowance = result.Allowance,
+                    Overtime = result.Overtime,
                     GrossSalary = result.GrossSalary,
                     Bpjskesehatan = result.Bpjskesehatan,
                     Bpjsketenagakerjaan = result.Bpjsketenagakerjaan,
                     BiayaJabatan = result.BiayaJabatan,
                     Pph21 = result.Pph21,
-                    NetSalary = result.NetSalary
+                    TotalDeduction = result.TotalDeduction,
+                    NetSalary = result.NetSalary,
+                    CreatedDate = DateTime.Now
                 });
             }
 
