@@ -28,6 +28,7 @@ namespace App.Infrastructure.Services.Payroll
         private readonly IGenericRepository<TblBpjskesehatanConfig> _BpjskesehatantRepo;
         private readonly IGenericRepository<TblBpjsketenagakerjaanConfig> _BpjsketenagakerjaanRepo;
         private readonly IGenericRepository<TblBiayaJabatanConfig> _BiayaJabatanRepo;
+        private readonly IGenericRepository<TblPph21Bracket> _pph21BracketRepo;
         private readonly IGenericRepository<TblPayrollPolicy> _payrollPolicyRepo;
 
         //var bpjsKes = await _db.tbl_BPJSKesehatanConfig
@@ -62,6 +63,7 @@ namespace App.Infrastructure.Services.Payroll
             IGenericRepository<TblBpjskesehatanConfig> BpjskesehatantRepo,
             IGenericRepository<TblBpjsketenagakerjaanConfig> BpjsketenagakerjaanRepo,
             IGenericRepository<TblBiayaJabatanConfig> BiayaJabatanRepo,
+            IGenericRepository<TblPph21Bracket> pph21BracketRepo,
             IGenericRepository<TblPayrollRun> payrollRunRepo,
             IMapper mapper)
         {
@@ -80,6 +82,7 @@ namespace App.Infrastructure.Services.Payroll
             _BpjskesehatantRepo = BpjskesehatantRepo;
             _BpjsketenagakerjaanRepo = BpjsketenagakerjaanRepo;
             _BiayaJabatanRepo = BiayaJabatanRepo;
+            _pph21BracketRepo = pph21BracketRepo;
             _payrollRunRepo = payrollRunRepo;
             _employeePayrollRepo = employeePayrollRepo;
             _employeeRepo = empRepo;
@@ -171,7 +174,8 @@ namespace App.Infrastructure.Services.Payroll
             // =========================
             // 7. PPh21
             // =========================
-            decimal annualTax = CalculatePPh21(pkp);
+            var periodDate = new DateOnly(year, month, 1);
+            decimal annualTax = await CalculatePPh21FromBracketsAsync(pkp, periodDate);
 
             decimal monthlyTax = Math.Round(annualTax / 12m, 2);
 
@@ -249,6 +253,39 @@ decimal monthly = salary * biaya.Rate;
 
 decimal cappedMonthly = Math.Min(monthly, biaya.MaxMonthly);
          */
+        private async Task<decimal> CalculatePPh21FromBracketsAsync(decimal pkpAnnual, DateOnly periodDate)
+        {
+            if (pkpAnnual <= 0)
+                return 0m;
+
+            var activeBrackets = (await _pph21BracketRepo.GetListAsync(b =>
+                    b.IsActive &&
+                    b.EffectiveDate <= periodDate))
+                .ToList();
+
+            if (activeBrackets.Count == 0)
+                return CalculatePPh21(pkpAnnual);
+
+            var latestEffectiveDate = activeBrackets.Max(b => b.EffectiveDate);
+            var brackets = activeBrackets
+                .Where(b => b.EffectiveDate == latestEffectiveDate)
+                .OrderBy(b => b.MinAmount)
+                .ToList();
+
+            decimal tax = 0m;
+            foreach (var bracket in brackets)
+            {
+                if (pkpAnnual <= bracket.MinAmount)
+                    break;
+
+                decimal upper = bracket.MaxAmount ?? decimal.MaxValue;
+                decimal taxableInLayer = Math.Max(0m, Math.Min(pkpAnnual, upper) - bracket.MinAmount);
+                tax += taxableInLayer * bracket.TaxRate;
+            }
+
+            return tax;
+        }
+
         public decimal CalculatePPh21(decimal pkpAnnual)
         {
             decimal tax = 0;

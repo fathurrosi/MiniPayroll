@@ -1,5 +1,689 @@
-﻿@*
-    For more information on enabling MVC for empty projects, visit https://go.microsoft.com/fwlink/?LinkID=397860
-*@
+﻿@using App.Domain.Models
+@using App.Domain.Models.Dto.Masters
+@model PageModel<Pph21BracketDto>
 @{
+    ViewData["Title"] = Model.Title;
+}
+
+@Html.AntiForgeryToken()
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="card shadow-sm full-height-card">
+            <div class="card-header py-2 px-3 bg-light">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <h6 class="mb-0 fw-semibold">
+                        <i class="fa-solid fa-landmark text-primary me-1"></i>
+                        @Model.Title
+                    </h6>
+
+                    <ul class="nav nav-pills nav-pills-sm gap-1" id="taxTabs" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active py-1 px-3" id="pph21-tab" data-bs-toggle="tab" data-bs-target="#tab-pph21" type="button" role="tab">
+                                <i class="fa-solid fa-layer-group me-1"></i> PPh 21 Bracket
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link py-1 px-3" id="biaya-tab" data-bs-toggle="tab" data-bs-target="#tab-biaya" type="button" role="tab">
+                                <i class="fa-solid fa-briefcase me-1"></i> Biaya Jabatan
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link py-1 px-3" id="ptkp-tab" data-bs-toggle="tab" data-bs-target="#tab-ptkp" type="button" role="tab">
+                                <i class="fa-solid fa-users-rectangle me-1"></i> PTKP
+                            </button>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="card-body p-2">
+                <div class="tab-content" id="taxTabContent">
+                    <!-- TAB 1: PPh 21 Bracket -->
+                    <div class="tab-pane fade show active" id="tab-pph21" role="tabpanel">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <small class="text-muted">Lapisan tarif progresif PPh 21 tahunan (rate dalam desimal, misal <code>0.05</code> = 5%).</small>
+                            <div class="d-flex gap-2">
+                                <button id="add-pph21" class="btn btn-sm btn-primary">
+                                    <i class="fa-solid fa-plus me-1"></i> Add New
+                                </button>
+                                <button id="pph21-csv-export" class="btn btn-sm btn-outline-success">
+                                    <i class="fa-solid fa-file-excel me-1"></i> Export CSV
+                                </button>
+                                <button id="pph21-pdf-export" class="btn btn-sm btn-outline-danger">
+                                    <i class="fa-solid fa-file-pdf me-1"></i> Export PDF
+                                </button>
+                            </div>
+                        </div>
+                        <div class="table-responsive">
+                            <table id="pph21-table" class="table table-sm table-striped table-hover align-middle w-100 mb-0"></table>
+                        </div>
+                    </div>
+
+                    <!-- TAB 2: Biaya Jabatan -->
+                    <div class="tab-pane fade" id="tab-biaya" role="tabpanel">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <small class="text-muted">Konfigurasi tarif dan batas maksimal Biaya Jabatan (rate dalam desimal, misal <code>0.05</code> = 5%).</small>
+                            <div class="d-flex gap-2">
+                                <button id="add-biaya" class="btn btn-sm btn-primary">
+                                    <i class="fa-solid fa-plus me-1"></i> Add New
+                                </button>
+                                <button id="biaya-csv-export" class="btn btn-sm btn-outline-success">
+                                    <i class="fa-solid fa-file-excel me-1"></i> Export CSV
+                                </button>
+                                <button id="biaya-pdf-export" class="btn btn-sm btn-outline-danger">
+                                    <i class="fa-solid fa-file-pdf me-1"></i> Export PDF
+                                </button>
+                            </div>
+                        </div>
+                        <div class="table-responsive">
+                            <table id="biaya-table" class="table table-sm table-striped table-hover align-middle w-100 mb-0"></table>
+                        </div>
+                    </div>
+
+                    <!-- TAB 3: PTKP -->
+                    <div class="tab-pane fade" id="tab-ptkp" role="tabpanel">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <small class="text-muted">Daftar status Penghasilan Tidak Kena Pajak (PTKP) dan kategori TER.</small>
+                            <div class="d-flex gap-2">
+                                <button id="add-ptkp" class="btn btn-sm btn-primary">
+                                    <i class="fa-solid fa-plus me-1"></i> Add New
+                                </button>
+                                <button id="ptkp-csv-export" class="btn btn-sm btn-outline-success">
+                                    <i class="fa-solid fa-file-excel me-1"></i> Export CSV
+                                </button>
+                                <button id="ptkp-pdf-export" class="btn btn-sm btn-outline-danger">
+                                    <i class="fa-solid fa-file-pdf me-1"></i> Export PDF
+                                </button>
+                            </div>
+                        </div>
+                        <div class="table-responsive">
+                            <table id="ptkp-table" class="table table-sm table-striped table-hover align-middle w-100 mb-0"></table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal PPh21 Bracket -->
+<div class="modal fade" id="pph21Modal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-light py-3">
+                <h5 class="modal-title fs-6 fw-bold text-secondary">
+                    <i class="fa-solid fa-layer-group text-primary me-2"></i>
+                    <span id="pph21ModalTitle">Add PPh 21 Bracket</span>
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <form id="pph21Form" autocomplete="off">
+                    <input type="hidden" id="Pph_Id" name="Item.Id" value="0" />
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Min Amount (IDR)</label>
+                            <input type="number" step="0.01" min="0" id="Pph_MinAmount" name="Item.MinAmount" class="form-control" required />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Max Amount (IDR, opsional)</label>
+                            <input type="number" step="0.01" min="0" id="Pph_MaxAmount" name="Item.MaxAmount" class="form-control" placeholder="Kosong = tak terbatas" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Tax Rate (desimal)</label>
+                            <input type="number" step="0.0001" min="0" max="1" id="Pph_TaxRate" name="Item.TaxRate" class="form-control" placeholder="0.0500" required />
+                            <small class="text-muted">Contoh: 0.05 = 5%</small>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Effective Date</label>
+                            <input type="date" id="Pph_EffectiveDate" name="Item.EffectiveDate" class="form-control" required />
+                        </div>
+                        <div class="col-md-12">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="Pph_IsActive" name="Item.IsActive" value="true" checked />
+                                <label class="form-check-label fw-semibold" for="Pph_IsActive">Is Active</label>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer bg-light py-2">
+                <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button id="save-pph21-btn" type="button" class="btn btn-sm btn-primary">
+                    <i class="fa-solid fa-floppy-disk me-1"></i> Save
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Biaya Jabatan -->
+<div class="modal fade" id="biayaModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-light py-3">
+                <h5 class="modal-title fs-6 fw-bold text-secondary">
+                    <i class="fa-solid fa-briefcase text-primary me-2"></i>
+                    <span id="biayaModalTitle">Add Biaya Jabatan</span>
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <form id="biayaForm" autocomplete="off">
+                    <input type="hidden" id="Biaya_Id" name="Item.Id" value="0" />
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Rate (desimal)</label>
+                            <input type="number" step="0.0001" min="0" max="1" id="Biaya_Rate" name="Item.Rate" class="form-control" placeholder="0.0500" required />
+                            <small class="text-muted">Contoh: 0.05 = 5%</small>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Effective Date</label>
+                            <input type="date" id="Biaya_EffectiveDate" name="Item.EffectiveDate" class="form-control" required />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Max Monthly (IDR)</label>
+                            <input type="number" step="0.01" min="0" id="Biaya_MaxMonthly" name="Item.MaxMonthly" class="form-control" placeholder="500000" required />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Max Yearly (IDR)</label>
+                            <input type="number" step="0.01" min="0" id="Biaya_MaxYearly" name="Item.MaxYearly" class="form-control" placeholder="6000000" required />
+                        </div>
+                        <div class="col-md-12">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="Biaya_IsActive" name="Item.IsActive" value="true" checked />
+                                <label class="form-check-label fw-semibold" for="Biaya_IsActive">Is Active</label>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer bg-light py-2">
+                <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button id="save-biaya-btn" type="button" class="btn btn-sm btn-primary">
+                    <i class="fa-solid fa-floppy-disk me-1"></i> Save
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal PTKP -->
+<div class="modal fade" id="ptkpModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-light py-3">
+                <h5 class="modal-title fs-6 fw-bold text-secondary">
+                    <i class="fa-solid fa-users-rectangle text-primary me-2"></i>
+                    <span id="ptkpModalTitle">Add PTKP</span>
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <form id="ptkpForm" autocomplete="off">
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">PTKP Code</label>
+                            <input type="text" id="Ptkp_Code" name="Item.Ptkpcode" class="form-control text-uppercase" placeholder="TK/0" required />
+                        </div>
+                        <div class="col-md-8">
+                            <label class="form-label fw-semibold">PTKP Name</label>
+                            <input type="text" id="Ptkp_Name" name="Item.Ptkpname" class="form-control" placeholder="Tidak Kawin, 0 Tanggungan" required />
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label fw-semibold">Nominal Yearly (IDR)</label>
+                            <input type="number" step="0.01" min="0" id="Ptkp_NominalYearly" name="Item.NominalYearly" class="form-control" required />
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label fw-semibold">Nominal Monthly (IDR)</label>
+                            <input type="number" step="0.01" min="0" id="Ptkp_NominalMonthly" name="Item.NominalMonthly" class="form-control" readonly />
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label fw-semibold">TER</label>
+                            <select id="Ptkp_TerCategory" name="Item.Tercategory" class="form-select">
+                                <option value="A">A</option>
+                                <option value="B">B</option>
+                                <option value="C">C</option>
+                            </select>
+                        </div>
+                        <div class="col-md-12">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="Ptkp_IsActive" name="Item.IsActive" value="true" checked />
+                                <label class="form-check-label fw-semibold" for="Ptkp_IsActive">Is Active</label>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer bg-light py-2">
+                <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button id="save-ptkp-btn" type="button" class="btn btn-sm btn-primary">
+                    <i class="fa-solid fa-floppy-disk me-1"></i> Save
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        let pph21Table, biayaTable, ptkpTable;
+
+        function formatPct(val) {
+            if (val === null || val === undefined) return '-';
+            return `${(Number(val) * 100).toFixed(2)}%`;
+        }
+
+        function formatIdr(val) {
+            if (val === null || val === undefined) return '∞';
+            return `Rp ${Number(val).toLocaleString('id-ID', { minimumFractionDigits: 0 })}`;
+        }
+
+        function renderStatus(val) {
+            return val
+                ? '<span class="badge bg-success">Active</span>'
+                : '<span class="badge bg-danger">Inactive</span>';
+        }
+
+        // ========== PPh21 Bracket ==========
+        function showPph21Modal(id) {
+            $('#pph21Form')[0].reset();
+            $('#Pph_Id').val('0');
+            $('#Pph_IsActive').prop('checked', true);
+            $('#pph21ModalTitle').text(id ? 'Edit PPh 21 Bracket' : 'Add PPh 21 Bracket');
+
+            if (!id) {
+                $('#Pph_EffectiveDate').val(new Date().toISOString().split('T')[0]);
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('pph21Modal')).show();
+            } else {
+                $.get('@Url.Action("GetDataPph21", "Tax")', { id: id }, function (data) {
+                    if (!data) return;
+                    $('#Pph_Id').val(data.id);
+                    $('#Pph_MinAmount').val(data.minAmount);
+                    $('#Pph_MaxAmount').val(data.maxAmount ?? '');
+                    $('#Pph_TaxRate').val(data.taxRate);
+                    $('#Pph_EffectiveDate').val(data.effectiveDate);
+                    $('#Pph_IsActive').prop('checked', data.isActive === true);
+                    bootstrap.Modal.getOrCreateInstance(document.getElementById('pph21Modal')).show();
+                });
+            }
+        }
+
+        function savePph21() {
+            const form = $('#pph21Form')[0];
+            if (!form.reportValidity()) return;
+
+            const formData = new FormData(form);
+            if (!$('#Pph_IsActive').is(':checked')) formData.set('Item.IsActive', 'false');
+
+            $.ajax({
+                type: 'POST',
+                url: '@Url.Action("SavePph21Async", "Tax")',
+                data: formData,
+                processData: false,
+                contentType: false,
+                headers: { 'RequestVerificationToken': $('input[name="__RequestVerificationToken"]').val() },
+                beforeSend: () => $('#save-pph21-btn').prop('disabled', true),
+                success: function (res) {
+                    if (res.success) {
+                        notify.success(res.message);
+                        pph21Table.ajax.reload(null, false);
+                        bootstrap.Modal.getInstance(document.getElementById('pph21Modal'))?.hide();
+                    } else {
+                        notify.warning(res.message);
+                    }
+                },
+                error: function (xhr) {
+                    if (xhr.status === 401 || xhr.status === 403) return;
+                    notify.error('Gagal menyimpan konfigurasi PPh 21 Bracket.');
+                },
+                complete: () => $('#save-pph21-btn').prop('disabled', false)
+            });
+        }
+
+        function deletePph21(id) {
+            $.ajax({
+                url: '@Url.Action("DeletePph21", "Tax")',
+                type: 'DELETE',
+                data: { id: id },
+                headers: { 'RequestVerificationToken': $('input[name="__RequestVerificationToken"]').val() },
+                success: function (res) {
+                    if (res.success) {
+                        notify.success(res.message);
+                        pph21Table.ajax.reload(null, false);
+                    } else {
+                        notify.warning(res.message);
+                    }
+                },
+                error: function (xhr) {
+                    if (xhr.status === 401 || xhr.status === 403) return;
+                    notify.error('Gagal menghapus PPh 21 Bracket.');
+                }
+            });
+        }
+
+        // ========== Biaya Jabatan ==========
+        function showBiayaModal(id) {
+            $('#biayaForm')[0].reset();
+            $('#Biaya_Id').val('0');
+            $('#Biaya_IsActive').prop('checked', true);
+            $('#biayaModalTitle').text(id ? 'Edit Biaya Jabatan' : 'Add Biaya Jabatan');
+
+            if (!id) {
+                $('#Biaya_EffectiveDate').val(new Date().toISOString().split('T')[0]);
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('biayaModal')).show();
+            } else {
+                $.get('@Url.Action("GetDataBiayaJabatan", "Tax")', { id: id }, function (data) {
+                    if (!data) return;
+                    $('#Biaya_Id').val(data.id);
+                    $('#Biaya_Rate').val(data.rate ?? '');
+                    $('#Biaya_MaxMonthly').val(data.maxMonthly ?? '');
+                    $('#Biaya_MaxYearly').val(data.maxYearly ?? '');
+                    $('#Biaya_EffectiveDate').val(data.effectiveDate);
+                    $('#Biaya_IsActive').prop('checked', data.isActive === true);
+                    bootstrap.Modal.getOrCreateInstance(document.getElementById('biayaModal')).show();
+                });
+            }
+        }
+
+        function saveBiaya() {
+            const form = $('#biayaForm')[0];
+            if (!form.reportValidity()) return;
+
+            const formData = new FormData(form);
+            if (!$('#Biaya_IsActive').is(':checked')) formData.set('Item.IsActive', 'false');
+
+            $.ajax({
+                type: 'POST',
+                url: '@Url.Action("SaveBiayaJabatanAsync", "Tax")',
+                data: formData,
+                processData: false,
+                contentType: false,
+                headers: { 'RequestVerificationToken': $('input[name="__RequestVerificationToken"]').val() },
+                beforeSend: () => $('#save-biaya-btn').prop('disabled', true),
+                success: function (res) {
+                    if (res.success) {
+                        notify.success(res.message);
+                        biayaTable.ajax.reload(null, false);
+                        bootstrap.Modal.getInstance(document.getElementById('biayaModal'))?.hide();
+                    } else {
+                        notify.warning(res.message);
+                    }
+                },
+                error: function (xhr) {
+                    if (xhr.status === 401 || xhr.status === 403) return;
+                    notify.error('Gagal menyimpan konfigurasi Biaya Jabatan.');
+                },
+                complete: () => $('#save-biaya-btn').prop('disabled', false)
+            });
+        }
+
+        function deleteBiaya(id) {
+            $.ajax({
+                url: '@Url.Action("DeleteBiayaJabatan", "Tax")',
+                type: 'DELETE',
+                data: { id: id },
+                headers: { 'RequestVerificationToken': $('input[name="__RequestVerificationToken"]').val() },
+                success: function (res) {
+                    if (res.success) {
+                        notify.success(res.message);
+                        biayaTable.ajax.reload(null, false);
+                    } else {
+                        notify.warning(res.message);
+                    }
+                },
+                error: function (xhr) {
+                    if (xhr.status === 401 || xhr.status === 403) return;
+                    notify.error('Gagal menghapus Biaya Jabatan.');
+                }
+            });
+        }
+
+        // ========== PTKP ==========
+        function showPtkpModal(code) {
+            $('#ptkpForm')[0].reset();
+            $('#Ptkp_IsActive').prop('checked', true);
+            $('#Ptkp_Code').prop('readonly', !!code);
+            $('#ptkpModalTitle').text(code ? 'Edit PTKP' : 'Add PTKP');
+
+            if (!code) {
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('ptkpModal')).show();
+            } else {
+                $.get('@Url.Action("GetDataPtkp", "Tax")', { code: code }, function (data) {
+                    if (!data) return;
+                    $('#Ptkp_Code').val(data.ptkpcode);
+                    $('#Ptkp_Name').val(data.ptkpname);
+                    $('#Ptkp_NominalYearly').val(data.nominalYearly);
+                    $('#Ptkp_NominalMonthly').val(data.nominalMonthly);
+                    $('#Ptkp_TerCategory').val(data.tercategory);
+                    $('#Ptkp_IsActive').prop('checked', data.isActive === true);
+                    bootstrap.Modal.getOrCreateInstance(document.getElementById('ptkpModal')).show();
+                });
+            }
+        }
+
+        function savePtkp() {
+            const form = $('#ptkpForm')[0];
+            if (!form.reportValidity()) return;
+
+            const formData = new FormData(form);
+            if (!$('#Ptkp_IsActive').is(':checked')) formData.set('Item.IsActive', 'false');
+
+            $.ajax({
+                type: 'POST',
+                url: '@Url.Action("SavePtkpAsync", "Tax")',
+                data: formData,
+                processData: false,
+                contentType: false,
+                headers: { 'RequestVerificationToken': $('input[name="__RequestVerificationToken"]').val() },
+                beforeSend: () => $('#save-ptkp-btn').prop('disabled', true),
+                success: function (res) {
+                    if (res.success) {
+                        notify.success(res.message);
+                        ptkpTable.ajax.reload(null, false);
+                        bootstrap.Modal.getInstance(document.getElementById('ptkpModal'))?.hide();
+                    } else {
+                        notify.warning(res.message);
+                    }
+                },
+                error: function (xhr) {
+                    if (xhr.status === 401 || xhr.status === 403) return;
+                    notify.error('Gagal menyimpan PTKP.');
+                },
+                complete: () => $('#save-ptkp-btn').prop('disabled', false)
+            });
+        }
+
+        function deletePtkp(code) {
+            $.ajax({
+                url: '@Url.Action("DeletePtkp", "Tax")',
+                type: 'DELETE',
+                data: { code: code },
+                headers: { 'RequestVerificationToken': $('input[name="__RequestVerificationToken"]').val() },
+                success: function (res) {
+                    if (res.success) {
+                        notify.success(res.message);
+                        ptkpTable.ajax.reload(null, false);
+                    } else {
+                        notify.warning(res.message);
+                    }
+                },
+                error: function (xhr) {
+                    if (xhr.status === 401 || xhr.status === 403) return;
+                    notify.error('Gagal menghapus PTKP.');
+                }
+            });
+        }
+
+        $(document).ready(function () {
+            const sharedDom =
+                "<'row align-items-center mb-2'" +
+                    "<'col-sm-6 d-flex align-items-center'l>" +
+                    "<'col-sm-6 d-flex justify-content-end'f>" +
+                ">" +
+                "B" +
+                "rt" +
+                "<'row align-items-center mt-2'" +
+                    "<'col-sm-5'i>" +
+                    "<'col-sm-7'p>" +
+                ">";
+
+            pph21Table = $('#pph21-table').DataTable({
+                processing: true,
+                serverSide: true,
+                responsive: true,
+                autoWidth: false,
+                order: [[0, 'asc']],
+                ajax: {
+                    url: '@Url.Action("GetListPph21", "Tax")',
+                    type: 'POST',
+                    contentType: 'application/json',
+                    data: d => JSON.stringify(d)
+                },
+                columnDefs: [{ targets: -1, className: 'not-export' }],
+                columns: [
+                    { data: 'minAmount', title: 'Min Amount', className: 'text-end', render: formatIdr },
+                    { data: 'maxAmount', title: 'Max Amount', className: 'text-end', render: formatIdr },
+                    { data: 'taxRate', title: 'Tax Rate', className: 'text-center', render: formatPct },
+                    { data: 'effectiveDate', title: 'Effective Date', className: 'text-center' },
+                    { data: 'isActive', title: 'Status', className: 'text-center', render: renderStatus },
+                    {
+                        data: null,
+                        title: 'Action',
+                        orderable: false,
+                        searchable: false,
+                        className: 'text-center action-col',
+                        width: '100px',
+                        render: (d, t, row) => `
+                            <div class="d-flex justify-content-center align-items-center gap-1">
+                                <a href="javascript:void(0)" onclick="showPph21Modal(${row.id})" class="text-primary fs-6 p-1" title="Edit">
+                                    <i class="fa-solid fa-pen-to-square"></i>
+                                </a>
+                                <a href="javascript:void(0)" onclick="confirmDelete(() => deletePph21(${row.id}))" class="text-danger fs-6 p-1" title="Delete">
+                                    <i class="fa-solid fa-trash"></i>
+                                </a>
+                            </div>`
+                    }
+                ],
+                dom: sharedDom,
+                buttons: [
+                    { extend: 'csvHtml5', className: 'btn-pph21-csv d-none', title: 'PPh 21 Bracket', exportOptions: { columns: ':not(.not-export)' } },
+                    { extend: 'pdfHtml5', className: 'btn-pph21-pdf d-none', title: 'PPh 21 Bracket', exportOptions: { columns: ':not(.not-export)' } }
+                ]
+            });
+
+            biayaTable = $('#biaya-table').DataTable({
+                processing: true,
+                serverSide: true,
+                responsive: true,
+                autoWidth: false,
+                ajax: {
+                    url: '@Url.Action("GetListBiayaJabatan", "Tax")',
+                    type: 'POST',
+                    contentType: 'application/json',
+                    data: d => JSON.stringify(d)
+                },
+                columnDefs: [{ targets: -1, className: 'not-export' }],
+                columns: [
+                    { data: 'rate', title: 'Rate', className: 'text-center', render: formatPct },
+                    { data: 'maxMonthly', title: 'Max Monthly', className: 'text-end', render: formatIdr },
+                    { data: 'maxYearly', title: 'Max Yearly', className: 'text-end', render: formatIdr },
+                    { data: 'effectiveDate', title: 'Effective Date', className: 'text-center' },
+                    { data: 'isActive', title: 'Status', className: 'text-center', render: renderStatus },
+                    {
+                        data: null,
+                        title: 'Action',
+                        orderable: false,
+                        searchable: false,
+                        className: 'text-center action-col',
+                        width: '100px',
+                        render: (d, t, row) => `
+                            <div class="d-flex justify-content-center align-items-center gap-1">
+                                <a href="javascript:void(0)" onclick="showBiayaModal(${row.id})" class="text-primary fs-6 p-1" title="Edit">
+                                    <i class="fa-solid fa-pen-to-square"></i>
+                                </a>
+                                <a href="javascript:void(0)" onclick="confirmDelete(() => deleteBiaya(${row.id}))" class="text-danger fs-6 p-1" title="Delete">
+                                    <i class="fa-solid fa-trash"></i>
+                                </a>
+                            </div>`
+                    }
+                ],
+                dom: sharedDom,
+                buttons: [
+                    { extend: 'csvHtml5', className: 'btn-biaya-csv d-none', title: 'Biaya Jabatan', exportOptions: { columns: ':not(.not-export)' } },
+                    { extend: 'pdfHtml5', className: 'btn-biaya-pdf d-none', title: 'Biaya Jabatan', exportOptions: { columns: ':not(.not-export)' } }
+                ]
+            });
+
+            ptkpTable = $('#ptkp-table').DataTable({
+                processing: true,
+                serverSide: true,
+                responsive: true,
+                autoWidth: false,
+                ajax: {
+                    url: '@Url.Action("GetListPtkp", "Tax")',
+                    type: 'POST',
+                    contentType: 'application/json',
+                    data: d => JSON.stringify(d)
+                },
+                columnDefs: [{ targets: -1, className: 'not-export' }],
+                columns: [
+                    { data: 'ptkpcode', title: 'Code', render: d => `<span class="badge bg-primary">${d}</span>` },
+                    { data: 'ptkpname', title: 'Name' },
+                    { data: 'nominalYearly', title: 'Nominal Yearly', className: 'text-end', render: formatIdr },
+                    { data: 'nominalMonthly', title: 'Nominal Monthly', className: 'text-end', render: formatIdr },
+                    { data: 'tercategory', title: 'TER', className: 'text-center', render: d => `<span class="badge bg-info text-dark">${d}</span>` },
+                    { data: 'isActive', title: 'Status', className: 'text-center', render: renderStatus },
+                    {
+                        data: null,
+                        title: 'Action',
+                        orderable: false,
+                        searchable: false,
+                        className: 'text-center action-col',
+                        width: '100px',
+                        render: (d, t, row) => `
+                            <div class="d-flex justify-content-center align-items-center gap-1">
+                                <a href="javascript:void(0)" onclick="showPtkpModal('${row.ptkpcode}')" class="text-primary fs-6 p-1" title="Edit">
+                                    <i class="fa-solid fa-pen-to-square"></i>
+                                </a>
+                                <a href="javascript:void(0)" onclick="confirmDelete(() => deletePtkp('${row.ptkpcode}'))" class="text-danger fs-6 p-1" title="Delete">
+                                    <i class="fa-solid fa-trash"></i>
+                                </a>
+                            </div>`
+                    }
+                ],
+                dom: sharedDom,
+                buttons: [
+                    { extend: 'csvHtml5', className: 'btn-ptkp-csv d-none', title: 'PTKP', exportOptions: { columns: ':not(.not-export)' } },
+                    { extend: 'pdfHtml5', className: 'btn-ptkp-pdf d-none', title: 'PTKP', exportOptions: { columns: ':not(.not-export)' } }
+                ]
+            });
+
+            $('#Ptkp_NominalYearly').on('input', function () {
+                const yearly = Number($(this).val()) || 0;
+                $('#Ptkp_NominalMonthly').val((yearly / 12).toFixed(2));
+            });
+
+            $('button[data-bs-toggle="tab"]').on('shown.bs.tab', function () {
+                $.fn.dataTable.tables({ visible: true, api: true }).columns.adjust();
+            });
+
+            $('#pph21-csv-export').on('click', () => $('.btn-pph21-csv').trigger('click'));
+            $('#pph21-pdf-export').on('click', () => $('.btn-pph21-pdf').trigger('click'));
+            $('#biaya-csv-export').on('click', () => $('.btn-biaya-csv').trigger('click'));
+            $('#biaya-pdf-export').on('click', () => $('.btn-biaya-pdf').trigger('click'));
+            $('#ptkp-csv-export').on('click', () => $('.btn-ptkp-csv').trigger('click'));
+            $('#ptkp-pdf-export').on('click', () => $('.btn-ptkp-pdf').trigger('click'));
+
+            $('#add-pph21').on('click', () => showPph21Modal());
+            $('#save-pph21-btn').on('click', savePph21);
+
+            $('#add-biaya').on('click', () => showBiayaModal());
+            $('#save-biaya-btn').on('click', saveBiaya);
+
+            $('#add-ptkp').on('click', () => showPtkpModal());
+            $('#save-ptkp-btn').on('click', savePtkp);
+        });
+    </script>
 }
