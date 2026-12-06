@@ -1,62 +1,319 @@
-﻿@* 
-   No Layout = null here! This will automatically use your main AdminLTE _Layout.cshtml 
-   so the sidebar, navbar, and footers remain intact.
-*@
+﻿@using App.Domain.Models
+@using App.Domain.Models.Dto.Leave
+@model PageModel<LeaveDto>
 @{
-    ViewData["Title"] = "404 Error Page";
+    ViewData["Title"] = Model.Title;
 }
 
-<style>
-    /* Premium Text Gradient for AdminLTE */
-    .text-gradient {
-        background: linear-gradient(135deg, #6366f1 0%, #a855f7 50%, #ec4899 100%);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-    }
+@Html.AntiForgeryToken()
 
-    /* Soft floating effect using escaped @@ symbol for Razor */
-    @@keyframes float {
-        0%, 100% { transform: translateY(0px); }
-        50% { transform: translateY(-8px); }
-    }
-    .error-illustration {
-        animation: float 3s ease-in-out infinite;
-        display: inline-block;
-    }
-    
-    .error-card {
-        border: none;
-        box-shadow: 0 10px 25px rgba(0,0,0,0.05);
-        border-radius: 1rem;
-    }
-</style>
- 
+<div class="row">
+    <div class="col-md-12">
+        <div class="card shadow-sm full-height-card">
+            <div class="card-header py-2 px-3 bg-light">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <h6 class="mb-0 fw-semibold">
+                        <i class="fa-solid fa-clipboard-check text-primary me-1"></i>
+                        @Model.Title
+                    </h6>
 
-<!-- Main content -->
-<section class="content px-2">
-    <div class="card error-card bg-white py-5">
-        <div class="card-body text-center">
-            
-            <!-- Animated 404 Number -->
-            <div class="error-illustration mb-3">
-                <h1 class="display-1 fw-bold text-gradient mb-0" style="font-size: 7rem; font-weight: 800; letter-spacing: -2px;">
-                    404
-                </h1>
+                    <div class="btn-group btn-group-sm ms-md-3" role="group" aria-label="Status Filter">
+                        <button type="button" class="btn btn-primary status-filter active" data-status="pending">
+                            Need Approval
+                        </button>
+                        <button type="button" class="btn btn-outline-success status-filter" data-status="approved">
+                            Approved
+                        </button>
+                        <button type="button" class="btn btn-outline-danger status-filter" data-status="rejected">
+                            Rejected
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary status-filter" data-status="all">
+                            All
+                        </button>
+                    </div>
+
+                    <div class="ms-auto d-flex gap-2">
+                        <button id="csv-export" class="btn btn-sm btn-outline-success">
+                            <i class="fa-solid fa-file-excel me-1"></i> Export CSV
+                        </button>
+                        <button id="pdf-export" class="btn btn-sm btn-outline-danger">
+                            <i class="fa-solid fa-file-pdf me-1"></i> Export PDF
+                        </button>
+                    </div>
+                </div>
             </div>
-
-  
-            <!-- Messages -->
-            <h3 class="font-weight-bold text-dark mb-3">
-                <i class="fas fa-search text-warning mr-2"></i> Oops! Page not found.
-            </h3>
-             
-            <!-- Action Navigation -->
-            <div>
-                <a href="@Url.Action("Index", "Home")" class="btn btn-primary btn-lg px-4 shadow-sm" style="border-radius: 0.5rem; font-weight: 600;">
-                    <i class="fas fa-tachometer-alt mr-2"></i> Return to Dashboard
-                </a>
+            <div class="card-body p-2">
+                <div class="table-responsive">
+                    <table id="main-table" class="table table-sm table-striped table-hover align-middle w-100 mb-0">
+                    </table>
+                </div>
             </div>
-
         </div>
     </div>
-</section>
+</div>
+
+<!-- Detail Modal -->
+<div class="modal fade" id="LeaveApprovalModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-light py-3">
+                <h5 class="modal-title fs-6 fw-bold text-secondary">
+                    <i class="fa-solid fa-calendar-check text-primary me-2"></i>
+                    Leave Request Detail
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <input type="hidden" id="detail_Id" value="0" />
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label text-muted small mb-0">Employee</label>
+                        <div id="detail_EmployeeName" class="fw-semibold"></div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label text-muted small mb-0">Status</label>
+                        <div id="detail_Status"></div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label text-muted small mb-0">Branch</label>
+                        <div id="detail_Branch"></div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label text-muted small mb-0">Department</label>
+                        <div id="detail_Department"></div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label text-muted small mb-0">Leave Type</label>
+                        <div id="detail_LeaveType" class="fw-semibold"></div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label text-muted small mb-0">Total Days</label>
+                        <div id="detail_TotalDays" class="fw-semibold"></div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label text-muted small mb-0">Start Date</label>
+                        <div id="detail_StartDate"></div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label text-muted small mb-0">End Date</label>
+                        <div id="detail_EndDate"></div>
+                    </div>
+                    <div class="col-md-12">
+                        <label class="form-label text-muted small mb-0">Reason</label>
+                        <div id="detail_Reason" class="p-2 bg-light rounded border"></div>
+                    </div>
+                    <div class="col-md-6 approval-meta d-none">
+                        <label class="form-label text-muted small mb-0">Processed By</label>
+                        <div id="detail_ApprovedBy"></div>
+                    </div>
+                    <div class="col-md-6 approval-meta d-none">
+                        <label class="form-label text-muted small mb-0">Processed Date</label>
+                        <div id="detail_ApprovedDate"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer bg-light py-2">
+                <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button id="modal-reject-btn" type="button" class="btn btn-sm btn-danger d-none">
+                    <i class="fa-solid fa-xmark me-1"></i> Reject
+                </button>
+                <button id="modal-approve-btn" type="button" class="btn btn-sm btn-success d-none">
+                    <i class="fa-solid fa-check me-1"></i> Approve
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        let currentStatusFilter = 'pending';
+        let table;
+
+        function renderStatusBadge(data) {
+            if (data === null || data === undefined) {
+                return '<span class="badge bg-warning text-dark">Need Approval</span>';
+            }
+            return data
+                ? '<span class="badge bg-success">Approved</span>'
+                : '<span class="badge bg-danger">Rejected</span>';
+        }
+
+        function updateFilterButtonStyles(selected) {
+            $('.status-filter').each(function () {
+                const status = $(this).data('status');
+                $(this).removeClass('active btn-primary btn-success btn-danger btn-secondary btn-outline-primary btn-outline-success btn-outline-danger btn-outline-secondary');
+                if (status === 'pending') {
+                    $(this).addClass(selected === status ? 'btn-primary active' : 'btn-outline-primary');
+                } else if (status === 'approved') {
+                    $(this).addClass(selected === status ? 'btn-success active' : 'btn-outline-success');
+                } else if (status === 'rejected') {
+                    $(this).addClass(selected === status ? 'btn-danger active' : 'btn-outline-danger');
+                } else {
+                    $(this).addClass(selected === status ? 'btn-secondary active' : 'btn-outline-secondary');
+                }
+            });
+        }
+
+        function viewDetail(id) {
+            $.get('@Url.Action("GetData", "LeaveApproval")', { id: id }, function (data) {
+                if (!data) {
+                    notify.warning('Leave Request not found.');
+                    return;
+                }
+
+                $('#detail_Id').val(data.id);
+                $('#detail_EmployeeName').text(data.employeeName || '-');
+                $('#detail_Status').html(renderStatusBadge(data.approvalStatus));
+                $('#detail_Branch').text(data.branchName ? `[${data.branchCode}] ${data.branchName}` : (data.branchCode || '-'));
+                $('#detail_Department').text(data.departmentName ? `[${data.departmentCode}] ${data.departmentName}` : (data.departmentCode || '-'));
+                $('#detail_LeaveType').text(data.leaveName ? `[${data.leaveTypeCode}] ${data.leaveName}` : (data.leaveTypeCode || '-'));
+                $('#detail_TotalDays').text(`${data.totalDays} day(s)`);
+                $('#detail_StartDate').text(data.startDate || '-');
+                $('#detail_EndDate').text(data.endDate || '-');
+                $('#detail_Reason').text(data.reason || '-');
+
+                if (data.approvalStatus === null || data.approvalStatus === undefined) {
+                    $('.approval-meta').addClass('d-none');
+                    $('#modal-approve-btn, #modal-reject-btn').removeClass('d-none');
+                } else {
+                    $('.approval-meta').removeClass('d-none');
+                    $('#detail_ApprovedBy').text(data.approvedByName || '-');
+                    $('#detail_ApprovedDate').text(data.approvedDate ? new Date(data.approvedDate).toLocaleString() : '-');
+                    $('#modal-approve-btn, #modal-reject-btn').addClass('d-none');
+                }
+
+                const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('LeaveApprovalModal'));
+                modal.show();
+            });
+        }
+
+        function processApproval(id, isApproved) {
+            const actionText = isApproved ? 'Approve' : 'Reject';
+            const url = isApproved
+                ? '@Url.Action("Approve", "LeaveApproval")'
+                : '@Url.Action("Reject", "LeaveApproval")';
+
+            Swal.fire({
+                title: `${actionText} Leave Request?`,
+                text: `Are you sure you want to ${actionText.toLowerCase()} this leave request?`,
+                icon: isApproved ? 'question' : 'warning',
+                showCancelButton: true,
+                confirmButtonText: `Yes, ${actionText}`,
+                cancelButtonText: 'Cancel',
+                confirmButtonColor: isApproved ? '#198754' : '#dc3545'
+            }).then((result) => {
+                if (!result.isConfirmed) return;
+
+                $.ajax({
+                    type: 'POST',
+                    url: `${url}?id=${id}`,
+                    headers: {
+                        'RequestVerificationToken': $('input[name="__RequestVerificationToken"]').val()
+                    },
+                    success: function (response) {
+                        if (response.success) {
+                            notify.success(response.message);
+                            const modalEl = document.getElementById('LeaveApprovalModal');
+                            const modal = bootstrap.Modal.getInstance(modalEl);
+                            if (modal) modal.hide();
+                            table.ajax.reload(null, false);
+                        } else {
+                            notify.warning(response.message);
+                        }
+                    },
+                    error: function (xhr) {
+                        if (xhr.status === 401 || xhr.status === 403) return;
+                        notify.error(`Failed to ${actionText.toLowerCase()} Leave Request.`);
+                    }
+                });
+            });
+        }
+
+        $(document).ready(function () {
+            table = $('#main-table').DataTable({
+                processing: true,
+                serverSide: true,
+                responsive: true,
+                autoWidth: false,
+                ajax: {
+                    url: '@Url.Action("GetList", "LeaveApproval")?status=pending',
+                    type: 'POST',
+                    contentType: 'application/json',
+                    data: d => JSON.stringify(d)
+                },
+                columns: [
+                    { data: 'employeeName', title: 'Employee' },
+                    { data: 'departmentName', title: 'Department', render: d => d || '-' },
+                    { data: 'leaveName', title: 'Leave Type' },
+                    { data: 'startDate', title: 'Start Date' },
+                    { data: 'endDate', title: 'End Date' },
+                    { data: 'totalDays', title: 'Days', className: 'text-center' },
+                    { data: 'reason', title: 'Reason' },
+                    {
+                        data: 'approvalStatus',
+                        title: 'Status',
+                        className: 'text-center',
+                        render: function (data) {
+                            return renderStatusBadge(data);
+                        }
+                    },
+                    {
+                        data: null,
+                        title: 'Action',
+                        orderable: false,
+                        searchable: false,
+                        className: 'text-center not-export',
+                        render: function (data, type, row) {
+                            let buttons = `
+                                <a href="javascript:void(0)" onclick="viewDetail('${row.id}')" title="View Detail">
+                                    <i class="fa-solid fa-eye text-info"></i>
+                                </a>`;
+
+                            if (row.approvalStatus === null || row.approvalStatus === undefined) {
+                                buttons += `
+                                    <a href="javascript:void(0)" onclick="processApproval('${row.id}', true)" title="Approve">
+                                        <i class="fa-solid fa-circle-check text-success"></i>
+                                    </a>
+                                    <a href="javascript:void(0)" onclick="processApproval('${row.id}', false)" title="Reject">
+                                        <i class="fa-solid fa-circle-xmark text-danger"></i>
+                                    </a>`;
+                            }
+
+                            return `<div class="d-flex justify-content-center gap-2">${buttons}</div>`;
+                        }
+                    }
+                ],
+                dom: "B<'row mb-3'<'col-md-6'l><'col-md-6 text-end'f>>rt<'row mt-3'<'col-md-6'i><'col-md-6'p>>",
+                buttons: [
+                    { extend: 'csvHtml5', className: 'btn-export-csv d-none', title: '@Model.Title', exportOptions: { columns: ':not(.not-export)' } },
+                    { extend: 'pdfHtml5', className: 'btn-export-pdf d-none', title: '@Model.Title', exportOptions: { columns: ':not(.not-export)' } }
+                ]
+            });
+
+            $('.status-filter').on('click', function () {
+                currentStatusFilter = $(this).data('status');
+                updateFilterButtonStyles(currentStatusFilter);
+                table.ajax.url(`@Url.Action("GetList", "LeaveApproval")?status=${encodeURIComponent(currentStatusFilter)}`).load();
+            });
+
+            $('#modal-approve-btn').on('click', function () {
+                const id = $('#detail_Id').val();
+                if (id) processApproval(id, true);
+            });
+
+            $('#modal-reject-btn').on('click', function () {
+                const id = $('#detail_Id').val();
+                if (id) processApproval(id, false);
+            });
+
+            $('#csv-export').on('click', function () {
+                $('.btn-export-csv').trigger('click');
+            });
+
+            $('#pdf-export').on('click', function () {
+                $('.btn-export-pdf').trigger('click');
+            });
+        });
+    </script>
+}

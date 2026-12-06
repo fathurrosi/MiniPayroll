@@ -8,8 +8,10 @@ namespace App.Application.Interfaces.Services.Leave
     public interface ILeaveService
     {
         Task<PagedResponse<LeaveDto>> GetPagedAsync(DataTableRequest model);
+        Task<PagedResponse<LeaveDto>> GetPagedApprovalAsync(DataTableRequest model, string? statusFilter = null);
         Task<List<LeaveDto>> GetListAsync();
         Task<LeaveDto> SaveAsync(LeaveDto leaveDto);
+        Task<LeaveDto> ProcessApprovalAsync(long id, bool isApproved);
         Task<int> DeleteAsync(long Id);
         Task<LeaveDto> GetByCodeAsync(long Id);
     }

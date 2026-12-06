@@ -1,13 +1,9 @@
 ﻿using App.Application.Interfaces.Services.Leave;
-using App.Application.Interfaces.Services.Masters;
-using App.Domain.Enums;
+using App.Application.Interfaces.Services.Masters; 
 using App.Domain.Models;
-using App.Domain.Models.Dto.Leave;
-using App.Domain.Models.Dto.Masters;
+using App.Domain.Models.Dto.Leave; 
 using App.Domain.Models.Request;
-using App.Domain.Models.Response;
-using App.Infrastructure.Services.Masters;
-using Microsoft.AspNetCore.Http;
+using App.Domain.Models.Response; 
 using Microsoft.AspNetCore.Mvc;
 
 namespace App.UI.Web.Controllers
@@ -133,6 +129,10 @@ namespace App.UI.Web.Controllers
                 if (string.IsNullOrWhiteSpace(model.Item.Reason))
                 {
                     return Json(ActionResponse.Fail("Reason is mandatory."));
+                }
+                if (model.Item.EndDate < model.Item.StartDate)
+                {
+                    return Json(ActionResponse.Fail("End Date cannot be earlier than Start Date."));
                 }
                 
                 var result = await _leaveRequestService.SaveAsync(model.Item);

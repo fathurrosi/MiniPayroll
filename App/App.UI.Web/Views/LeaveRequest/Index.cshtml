@@ -275,6 +275,14 @@
                 ]
             });
 
+            $('#csv-export').on('click', function () {
+                $('.btn-export-csv').trigger('click');
+            });
+
+            $('#pdf-export').on('click', function () {
+                $('.btn-export-pdf').trigger('click');
+            });
+
             $('#add-new').on('click', () => showModal());
             $('#save-button').on('click', () => saveLeaveRequest());
         });

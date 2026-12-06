@@ -44,6 +44,12 @@ namespace App.Infrastructure.Services.Leave
             {
                 var entityItem = await _leaveRepo.FindAsync(t => t.Id == id)
                       ?? throw new KeyNotFoundException($"Leave with ID {id} not found");
+
+                if (entityItem.ApprovalStatus != null)
+                {
+                    throw new InvalidOperationException("Leave request has already been processed and cannot be deleted.");
+                }
+
                 return await _leaveRepo.Remove(entityItem);
             }
             catch (DbUpdateException ex)
@@ -87,6 +93,27 @@ namespace App.Infrastructure.Services.Leave
             }
         }
 
+        public async Task<PagedResponse<LeaveDto>> GetPagedApprovalAsync(DataTableRequest model, string? statusFilter = null)
+        {
+            try
+            {
+                var filter = (statusFilter ?? "pending").Trim().ToLowerInvariant();
+                var entityResult = filter switch
+                {
+                    "approved" => await _vwLeaveRequest.GetPagedAsync(t => t.ApprovalStatus == true, model),
+                    "rejected" => await _vwLeaveRequest.GetPagedAsync(t => t.ApprovalStatus == false, model),
+                    "all" => await _vwLeaveRequest.GetPagedAsync(model),
+                    _ => await _vwLeaveRequest.GetPagedAsync(t => t.ApprovalStatus == null, model)
+                };
+                return entityResult.MapPaged<VwLeaveRequest, LeaveDto>(_mapper, model);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error retrieving paged Leave Approval data");
+                throw;
+            }
+        }
+
         public async Task<List<LeaveDto>> GetListAsync()
         {
             try
@@ -105,6 +132,13 @@ namespace App.Infrastructure.Services.Leave
         {
             try
             {
+                if (model.EndDate < model.StartDate)
+                {
+                    throw new ArgumentException("End Date cannot be earlier than Start Date.");
+                }
+
+                int totalDays = model.EndDate.DayNumber - model.StartDate.DayNumber + 1;
+
                 if (model.Id == 0)
                 {
                     // Try to resolve employee's current branch/department when creating a new leave
@@ -119,8 +153,6 @@ namespace App.Infrastructure.Services.Leave
                             // Prefer employee.Department when model did not provide a department.
                             if (string.IsNullOrWhiteSpace(departmentCode) && !string.IsNullOrWhiteSpace(employee.Department))
                                 departmentCode = employee.Department!;
-
-                            // If employee has branch info in the future, map it here. Currently TblEmployee has no branch field.
                         }
                     }
 
@@ -132,19 +164,24 @@ namespace App.Infrastructure.Services.Leave
                         LeaveTypeCode = model.LeaveTypeCode,
                         StartDate = model.StartDate,
                         EndDate = model.EndDate,
-                        TotalDays = model.TotalDays,
+                        TotalDays = totalDays,
                         Reason = model.Reason,
                         CreatedDate = DateTime.Now,
                         CreatedBy = _userService.Username,
-                        ApprovalStatus = false
+                        ApprovalStatus = null
                     };
                     var addedEntity = await _leaveRepo.AddAsync(item);
                     return _mapper.Map<LeaveDto>(addedEntity);
                 }
                 else
                 {
-                    var entityItem = await _leaveRepo.FindAsync(t => t.Id == model.Id);
-                    if (entityItem == null) throw new Exception("Data not found");
+                    var entityItem = await _leaveRepo.FindAsync(t => t.Id == model.Id)
+                        ?? throw new KeyNotFoundException($"Leave Request with ID {model.Id} not found.");
+
+                    if (entityItem.ApprovalStatus != null)
+                    {
+                        throw new InvalidOperationException("Leave request has already been processed and cannot be edited.");
+                    }
 
                     entityItem.BranchCode = model.BranchCode;
                     entityItem.DepartmentCode = model.DepartmentCode;
@@ -152,11 +189,11 @@ namespace App.Infrastructure.Services.Leave
                     entityItem.LeaveTypeCode = model.LeaveTypeCode;
                     entityItem.StartDate = model.StartDate;
                     entityItem.EndDate = model.EndDate;
-                    entityItem.TotalDays = model.TotalDays;
+                    entityItem.TotalDays = totalDays;
                     entityItem.Reason = model.Reason;
                     entityItem.UpdatedDate = DateTime.Now;
                     entityItem.UpdatedBy = _userService.Username;
-                    
+
                     var updatedEntity = await _leaveRepo.UpdateAsync(entityItem);
                     return _mapper.Map<LeaveDto>(updatedEntity);
                 }
@@ -168,9 +205,49 @@ namespace App.Infrastructure.Services.Leave
             }
         }
 
-        public Task<int> Delete(string code)
+        public async Task<LeaveDto> ProcessApprovalAsync(long id, bool isApproved)
         {
-            throw new NotImplementedException();
+            try
+            {
+                var entityItem = await _leaveRepo.FindAsync(t => t.Id == id)
+                    ?? throw new KeyNotFoundException($"Leave Request with ID {id} not found.");
+
+                if (entityItem.ApprovalStatus != null)
+                {
+                    throw new InvalidOperationException("Leave request has already been processed.");
+                }
+
+                // Resolve approver's EmployeeId if the logged-in user is linked to an employee record
+                long? approverEmployeeId = null;
+                if (!string.IsNullOrWhiteSpace(_userService.Email) || !string.IsNullOrWhiteSpace(_userService.Username))
+                {
+                    var approver = await _employeeRepo.FindAsync(e =>
+                        (!string.IsNullOrWhiteSpace(_userService.Email) && e.Email == _userService.Email) ||
+                        (!string.IsNullOrWhiteSpace(_userService.Username) && e.EmployeeCode == _userService.Username));
+                    if (approver != null)
+                    {
+                        approverEmployeeId = approver.EmployeeId;
+                    }
+                }
+
+                entityItem.ApprovalStatus = isApproved;
+                entityItem.ApprovedBy = approverEmployeeId;
+                entityItem.ApprovedDate = DateTime.Now;
+                entityItem.UpdatedDate = DateTime.Now;
+                entityItem.UpdatedBy = _userService.Username;
+
+                await _leaveRepo.UpdateAsync(entityItem);
+
+                var viewItem = await _vwLeaveRequest.FindAsync(t => t.Id == id);
+                return viewItem != null
+                    ? _mapper.Map<LeaveDto>(viewItem)
+                    : _mapper.Map<LeaveDto>(entityItem);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error processing approval for Leave Request ID {Id}", id);
+                throw;
+            }
         }
     }
 }
