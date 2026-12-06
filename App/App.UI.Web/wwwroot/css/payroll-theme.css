@@ -256,3 +256,11 @@ body{
     .pagination .page-item:last-child .page-link {
         min-width: 80px;
     }
+
+/* Right-align DataTables search box globally */
+.dataTables_wrapper .dataTables_filter,
+.dt-container .dt-search {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+}
