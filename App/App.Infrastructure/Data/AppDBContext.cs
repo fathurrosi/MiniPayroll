@@ -739,6 +739,14 @@ public partial class AppDBContext : DbContext
 
             entity.ToTable("tbl_OvertimeRate");
 
+            entity.Property(e => e.DayCategory)
+                .IsRequired()
+                .HasMaxLength(30)
+                .IsUnicode(false)
+                .HasDefaultValue("WorkingDay");
+            entity.Property(e => e.Description)
+                .HasMaxLength(200)
+                .IsUnicode(false);
             entity.Property(e => e.IsActive).HasDefaultValue(true);
             entity.Property(e => e.Multiplier).HasColumnType("decimal(10, 2)");
         });

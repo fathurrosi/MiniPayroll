@@ -333,37 +333,51 @@ namespace App.Infrastructure.Services.Payroll
             decimal hour2Amount = 0m;
             decimal totalAmount = 0m;
 
-            if (dayCategory == nameof(OvertimeCategory.WorkingDay))
+            var activeRates = (await _rateRepo.GetListAsync(r =>
+                    r.IsActive == true &&
+                    r.DayCategory == dayCategory &&
+                    (r.EffectiveDate == null || r.EffectiveDate <= overtime.OvertimeDate)))
+                .OrderBy(r => r.HourFrom ?? 0)
+                .ToList();
+
+            if (activeRates.Count > 0)
             {
-                var activeRates = (await _rateRepo.GetListAsync(r => r.IsActive == true))
-                    .OrderBy(r => r.HourFrom)
+                // Use the latest EffectiveDate set for this DayCategory
+                var latestEffectiveDate = activeRates.Max(r => r.EffectiveDate);
+                var applicableTiers = activeRates
+                    .Where(r => r.EffectiveDate == latestEffectiveDate)
+                    .OrderBy(r => r.HourFrom ?? 0)
                     .ToList();
 
-                decimal firstHourMultiplier = 1.5m;
-                decimal nextHourMultiplier = 2.0m;
-
-                if (activeRates.Count > 0)
+                for (int i = 0; i < applicableTiers.Count; i++)
                 {
-                    var r1 = activeRates.FirstOrDefault(r => r.HourFrom <= 1 && (r.HourTo == null || r.HourTo >= 1));
-                    var r2 = activeRates.FirstOrDefault(r => r.HourFrom >= 2);
-                    if (r1?.Multiplier != null) firstHourMultiplier = r1.Multiplier.Value;
-                    if (r2?.Multiplier != null) nextHourMultiplier = r2.Multiplier.Value;
+                    var tier = applicableTiers[i];
+                    decimal from = (tier.HourFrom ?? 1) - 1; // 0-based start offset
+                    decimal to = tier.HourTo.HasValue ? tier.HourTo.Value : decimal.MaxValue;
+                    decimal tierHours = Math.Max(0m, Math.Min(hours, to) - from);
+                    decimal tierAmount = Math.Round(tierHours * hourlyRate * (tier.Multiplier ?? 1m), 2);
+
+                    if (i == 0)
+                        hour1Amount += tierAmount;
+                    else
+                        hour2Amount += tierAmount;
                 }
 
+                totalAmount = hour1Amount + hour2Amount;
+            }
+            else if (dayCategory == nameof(OvertimeCategory.WorkingDay))
+            {
                 decimal firstHours = Math.Min(hours, 1m);
                 decimal remainingHours = Math.Max(0m, hours - 1m);
-
-                hour1Amount = Math.Round(firstHours * hourlyRate * firstHourMultiplier, 2);
-                hour2Amount = Math.Round(remainingHours * hourlyRate * nextHourMultiplier, 2);
+                hour1Amount = Math.Round(firstHours * hourlyRate * 1.5m, 2);
+                hour2Amount = Math.Round(remainingHours * hourlyRate * 2.0m, 2);
                 totalAmount = hour1Amount + hour2Amount;
             }
             else
             {
-                // RestDay or PublicHoliday: 2x (hours 1-8), 3x (hour 9), 4x (hour 10+)
                 decimal tier1Hours = Math.Min(hours, 8m);
                 decimal tier2Hours = Math.Min(Math.Max(0m, hours - 8m), 1m);
                 decimal tier3Hours = Math.Max(0m, hours - 9m);
-
                 hour1Amount = Math.Round(tier1Hours * hourlyRate * 2.0m, 2);
                 hour2Amount = Math.Round((tier2Hours * hourlyRate * 3.0m) + (tier3Hours * hourlyRate * 4.0m), 2);
                 totalAmount = hour1Amount + hour2Amount;

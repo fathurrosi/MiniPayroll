@@ -1,0 +1,275 @@
+@using App.Domain.Models
+@using App.Domain.Models.Dto.Transactions
+@model PageModel<OvertimeRateDto>
+@{
+    ViewData["Title"] = Model.Title;
+}
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="card shadow-sm full-height-card">
+            <div class="card-header py-2 px-3 bg-light">
+                <div class="d-flex align-items-center">
+                    <h6 class="mb-0 fw-semibold">
+                        <i class="fa-solid fa-sliders text-primary me-1"></i>
+                        @Model.Title
+                    </h6>
+                    <div class="ms-auto d-flex gap-2">
+                        <button id="add-new" class="btn btn-sm btn-primary">
+                            <i class="fa-solid fa-plus me-1"></i> Add New
+                        </button>
+                        <button id="csv-export" class="btn btn-sm btn-outline-success">
+                            <i class="fa-solid fa-file-excel me-1"></i> Export CSV
+                        </button>
+                        <button id="pdf-export" class="btn btn-sm btn-outline-danger">
+                            <i class="fa-solid fa-file-pdf me-1"></i> Export PDF
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div class="card-body p-2">
+                <div class="table-responsive">
+                    <table id="main-table" class="table table-sm table-striped table-hover align-middle w-100 mb-0">
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="OvertimeRateModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-light py-3">
+                <h5 class="modal-title fs-6 fw-bold text-secondary">
+                    <i class="fa-solid fa-sliders text-primary me-2"></i>
+                    <span id="modalTitle">Add Overtime Rate</span>
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <form id="OvertimeRateForm" asp-action="SaveAsync" method="post" autocomplete="off">
+                    @Html.AntiForgeryToken()
+                    @Html.HiddenFor(m => m.Mode)
+                    @Html.HiddenFor(m => m.Item.Id)
+
+                    <div class="row g-3">
+                        <div class="col-md-12">
+                            <label asp-for="Item.DayCategory" class="form-label fw-semibold"></label>
+                            <select asp-for="Item.DayCategory" id="Item_DayCategory" class="form-select">
+                                <option value="WorkingDay">Working Day</option>
+                                <option value="RestDay">Rest Day</option>
+                                <option value="PublicHoliday">Public Holiday</option>
+                            </select>
+                            <span asp-validation-for="Item.DayCategory" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-4">
+                            <label asp-for="Item.HourFrom" class="form-label fw-semibold"></label>
+                            <input asp-for="Item.HourFrom" type="number" min="1" max="24" id="Item_HourFrom" class="form-control" />
+                            <span asp-validation-for="Item.HourFrom" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-4">
+                            <label asp-for="Item.HourTo" class="form-label fw-semibold"></label>
+                            <input asp-for="Item.HourTo" type="number" min="1" max="24" id="Item_HourTo" class="form-control" placeholder="Blank = dst." />
+                            <span asp-validation-for="Item.HourTo" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-4">
+                            <label asp-for="Item.Multiplier" class="form-label fw-semibold"></label>
+                            <input asp-for="Item.Multiplier" type="number" step="0.1" min="0.1" id="Item_Multiplier" class="form-control" />
+                            <span asp-validation-for="Item.Multiplier" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="Item.EffectiveDate" class="form-label fw-semibold"></label>
+                            <input asp-for="Item.EffectiveDate" type="date" id="Item_EffectiveDate" class="form-control" />
+                        </div>
+                        <div class="col-md-6 d-flex align-items-end">
+                            <div class="form-check form-switch mb-2">
+                                <input type="checkbox" class="form-check-input" id="Item_IsActive" name="Item.IsActive" value="true" checked />
+                                <label class="form-check-label fw-semibold" for="Item_IsActive">Is Active</label>
+                            </div>
+                        </div>
+                        <div class="col-md-12">
+                            <label asp-for="Item.Description" class="form-label fw-semibold"></label>
+                            <input asp-for="Item.Description" id="Item_Description" class="form-control" placeholder="e.g. PP 35/2021 - Hari Kerja Jam ke-1" />
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer bg-light py-2">
+                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="resetForm()">
+                    <i class="fa-solid fa-rotate-left me-1"></i> Reset
+                </button>
+                <button id="save-button" type="button" class="btn btn-sm btn-primary">
+                    <i class="fa-solid fa-floppy-disk me-1"></i> Save
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+
+    <script>
+        function renderCategoryBadge(cat) {
+            switch ((cat || '').toUpperCase()) {
+                case 'WORKINGDAY': return '<span class="badge bg-primary">Working Day</span>';
+                case 'RESTDAY': return '<span class="badge bg-warning text-dark">Rest Day</span>';
+                case 'PUBLICHOLIDAY': return '<span class="badge bg-success">Public Holiday</span>';
+                default: return `<span class="badge bg-secondary">${cat || '-'}</span>`;
+            }
+        }
+
+        function resetForm() {
+            $('#OvertimeRateForm')[0].reset();
+            $('#Item_Id').val('0');
+            $('#Mode').val('0');
+            $('#Item_IsActive').prop('checked', true);
+            if ($('#OvertimeRateForm').data('validator')) {
+                $('#OvertimeRateForm').validate().resetForm();
+            }
+        }
+
+        function showModal(id) {
+            $('#modalTitle').text(id ? 'Edit Overtime Rate' : 'Add Overtime Rate');
+            resetForm();
+            if (!id) {
+                $('#Mode').val('0');
+                const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('OvertimeRateModal'));
+                modal.show();
+            } else {
+                $('#Mode').val('1');
+                $.get('@Url.Action("GetData", "OvertimeRate")', { id: id }, function (data) {
+                    if (data) {
+                        $('#Item_Id').val(data.id);
+                        $('#Item_DayCategory').val(data.dayCategory);
+                        $('#Item_HourFrom').val(data.hourFrom);
+                        $('#Item_HourTo').val(data.hourTo ?? '');
+                        $('#Item_Multiplier').val(data.multiplier);
+                        $('#Item_EffectiveDate').val(data.effectiveDate ?? '');
+                        $('#Item_IsActive').prop('checked', data.isActive === true);
+                        $('#Item_Description').val(data.description ?? '');
+
+                        const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('OvertimeRateModal'));
+                        modal.show();
+                    }
+                });
+            }
+        }
+
+        function saveRate() {
+            const form = $('#OvertimeRateForm')[0];
+            if (!$(form).valid()) return;
+
+            const formData = new FormData(form);
+            if (!$('#Item_IsActive').is(':checked')) {
+                formData.set('Item.IsActive', 'false');
+            }
+
+            $.ajax({
+                type: 'POST',
+                url: '@Url.Action("SaveAsync", "OvertimeRate")',
+                data: formData,
+                processData: false,
+                contentType: false,
+                beforeSend: () => $('#save-button').prop('disabled', true),
+                success: function (response) {
+                    if (response.success) {
+                        notify.success(response.message);
+                        $('#main-table').DataTable().ajax.reload(null, false);
+                        const modal = bootstrap.Modal.getInstance(document.getElementById('OvertimeRateModal'));
+                        if (modal) modal.hide();
+                    } else {
+                        notify.warning(response.message);
+                    }
+                },
+                error: function (xhr) {
+                    if (xhr.status === 401 || xhr.status === 403) return;
+                    notify.error('An error occurred while saving Overtime Rate.');
+                },
+                complete: () => $('#save-button').prop('disabled', false)
+            });
+        }
+
+        function deleteRow(id) {
+            $.ajax({
+                url: '@Url.Action("Delete", "OvertimeRate")',
+                type: 'DELETE',
+                data: { id: id },
+                headers: {
+                    'RequestVerificationToken': $('input[name="__RequestVerificationToken"]').val()
+                },
+                success: function (response) {
+                    if (response.success) {
+                        notify.success(response.message);
+                        $('#main-table').DataTable().ajax.reload(null, false);
+                    } else {
+                        notify.warning(response.message);
+                    }
+                },
+                error: function (xhr) {
+                    if (xhr.status === 401 || xhr.status === 403) return;
+                    notify.error('Failed to delete Overtime Rate.');
+                }
+            });
+        }
+
+        $(document).ready(function () {
+            $('#main-table').DataTable({
+                processing: true,
+                serverSide: true,
+                responsive: true,
+                autoWidth: false,
+                ajax: {
+                    url: '@Url.Action("GetList", "OvertimeRate")',
+                    type: 'POST',
+                    contentType: 'application/json',
+                    data: d => JSON.stringify(d)
+                },
+                columns: [
+                    { data: 'dayCategory', title: 'Day Category', render: renderCategoryBadge },
+                    { data: 'hourFrom', title: 'Hour From', className: 'text-center' },
+                    { data: 'hourTo', title: 'Hour To', className: 'text-center', render: d => d ?? '∞ (dst.)' },
+                    { data: 'multiplier', title: 'Multiplier', className: 'text-center', render: d => `${d}x` },
+                    { data: 'effectiveDate', title: 'Effective Date', render: d => d || '-' },
+                    { data: 'description', title: 'Description', render: d => d || '-' },
+                    {
+                        data: 'isActive',
+                        title: 'Status',
+                        className: 'text-center',
+                        render: d => d ? '<span class="badge bg-success">Active</span>' : '<span class="badge bg-danger">Inactive</span>'
+                    },
+                    {
+                        data: null,
+                        title: 'Action',
+                        orderable: false,
+                        searchable: false,
+                        className: 'text-center not-export',
+                        render: function (data, type, row) {
+                            return `
+                                <div class="d-flex justify-content-center gap-2">
+                                    <a href="javascript:void(0)" onclick="showModal('${row.id}')" title="Edit">
+                                        <i class="fa-solid fa-pen-to-square text-primary"></i>
+                                    </a>
+                                    <a href="javascript:void(0)" onclick="confirmDelete(() => deleteRow('${row.id}'))" title="Delete">
+                                        <i class="fa-solid fa-trash text-danger"></i>
+                                    </a>
+                                </div>`;
+                        }
+                    }
+                ],
+                dom: "B<'row mb-3'<'col-md-6'l><'col-md-6 text-end'f>>rt<'row mt-3'<'col-md-6'i><'col-md-6'p>>",
+                buttons: [
+                    { extend: 'csvHtml5', className: 'btn-export-csv d-none', title: '@Model.Title', exportOptions: { columns: ':not(.not-export)' } },
+                    { extend: 'pdfHtml5', className: 'btn-export-pdf d-none', title: '@Model.Title', exportOptions: { columns: ':not(.not-export)' } }
+                ]
+            });
+
+            $('#csv-export').on('click', () => $('.btn-export-csv').trigger('click'));
+            $('#pdf-export').on('click', () => $('.btn-export-pdf').trigger('click'));
+            $('#add-new').on('click', () => showModal());
+            $('#save-button').on('click', saveRate);
+        });
+    </script>
+}
+

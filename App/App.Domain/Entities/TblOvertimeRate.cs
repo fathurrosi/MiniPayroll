@@ -9,6 +9,8 @@ public partial class TblOvertimeRate
 {
     public int Id { get; set; }
 
+    public string DayCategory { get; set; }
+
     public int? HourFrom { get; set; }
 
     public int? HourTo { get; set; }
@@ -18,4 +20,6 @@ public partial class TblOvertimeRate
     public DateOnly? EffectiveDate { get; set; }
 
     public bool? IsActive { get; set; }
+
+    public string Description { get; set; }
 }
