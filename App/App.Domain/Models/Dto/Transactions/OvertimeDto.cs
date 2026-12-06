@@ -14,6 +14,12 @@ namespace App.Domain.Models.Dto.Transactions
         [Display(Name = "Employee Name")]
         public string? EmployeeName { get; set; }
 
+        [Display(Name = "Overtime Type")]
+        public string? OvertimeCode { get; set; }
+
+        [Display(Name = "Overtime Type Name")]
+        public string? OvertimeName { get; set; }
+
         [Required(ErrorMessage = "Overtime Date is required.")]
         [Display(Name = "Overtime Date")]
         public DateOnly OvertimeDate { get; set; }
@@ -41,5 +47,14 @@ namespace App.Domain.Models.Dto.Transactions
 
         [Display(Name = "Approved Date")]
         public DateTime? ApprovedDate { get; set; }
+
+        [Display(Name = "Total Amount")]
+        public decimal? TotalAmount { get; set; }
+
+        [Display(Name = "Day Category")]
+        public string? DayCategory { get; set; }
+
+        [Display(Name = "Attendance Cross-Check")]
+        public string? AttendanceNote { get; set; }
     }
 }

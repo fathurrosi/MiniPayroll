@@ -700,6 +700,9 @@ public partial class AppDBContext : DbContext
                 .HasDefaultValueSql("(getdate())")
                 .HasColumnType("datetime");
             entity.Property(e => e.EndTime).HasColumnType("datetime");
+            entity.Property(e => e.OvertimeCode)
+                .HasMaxLength(20)
+                .IsUnicode(false);
             entity.Property(e => e.Reason)
                 .HasMaxLength(500)
                 .IsUnicode(false);

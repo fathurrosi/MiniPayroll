@@ -1,0 +1,444 @@
+@using App.Domain.Models
+@using App.Domain.Models.Dto.Transactions
+@model PageModel<OvertimeDto>
+@{
+    ViewData["Title"] = Model.Title;
+}
+
+<style>
+    .select2-container--bootstrap4 .select2-selection--single {
+        height: calc(2.25rem + 2px) !important;
+        border: 1px solid #ced4da !important;
+        border-radius: 0.25rem !important;
+        background-color: #fff !important;
+    }
+    .select2-container--bootstrap4 .select2-selection--single .select2-selection__rendered {
+        line-height: 2.25rem !important;
+        padding-left: 0.75rem !important;
+        color: #495057 !important;
+    }
+    .select2-container--bootstrap4 .select2-selection--single .select2-selection__arrow {
+        height: 2.25rem !important;
+    }
+    .select2-dropdown {
+        border: 1px solid #ced4da !important;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+    }
+</style>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="card shadow-sm full-height-card">
+            <div class="card-header py-2 px-3 bg-light">
+                <div class="d-flex align-items-center">
+                    <h6 class="mb-0 fw-semibold">Existing @Model.Title</h6>
+                    <div class="ms-auto d-flex gap-2">
+                        <button id="add-new" class="btn btn-sm btn-primary">
+                            <i class="fa-solid fa-plus me-1"></i> Add New
+                        </button>
+                        <button id="csv-export" class="btn btn-sm btn-outline-success">
+                            <i class="fa-solid fa-file-excel me-1"></i> Export CSV
+                        </button>
+                        <button id="pdf-export" class="btn btn-sm btn-outline-danger">
+                            <i class="fa-solid fa-file-pdf me-1"></i> Export PDF
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div class="card-body p-2">
+                <div class="table-responsive">
+                    <table id="main-table" class="table table-sm table-striped table-hover align-middle w-100 mb-0">
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="OvertimeRequestModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-light py-3">
+                <h5 class="modal-title fs-6 fw-bold text-secondary">
+                    <i class="fa-solid fa-business-time text-primary me-2"></i>
+                    <span id="modalTitle">Add @Model.Title</span>
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <form id="OvertimeRequestForm" asp-action="SaveAsync" method="post" autocomplete="off">
+                    @Html.AntiForgeryToken()
+                    @Html.HiddenFor(model => model.Mode)
+                    @Html.HiddenFor(model => model.Item.Id)
+                    <input type="hidden" id="Item_StartTime" name="Item.StartTime" />
+                    <input type="hidden" id="Item_EndTime" name="Item.EndTime" />
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label asp-for="Item.EmployeeId" class="form-label fw-semibold"></label>
+                            <select asp-for="Item.EmployeeId" id="Item_EmployeeId" class="form-control select2" style="width: 100%;" data-placeholder="Select Employee..."></select>
+                            <span asp-validation-for="Item.EmployeeId" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label asp-for="Item.OvertimeCode" class="form-label fw-semibold"></label>
+                            <select asp-for="Item.OvertimeCode" id="Item_OvertimeCode" class="form-control select2" style="width: 100%;" data-placeholder="Select Overtime Type (optional)..."></select>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <label asp-for="Item.OvertimeDate" class="form-label fw-semibold"></label>
+                            <input asp-for="Item.OvertimeDate" type="date" id="Item_OvertimeDate" class="form-control" />
+                            <span asp-validation-for="Item.OvertimeDate" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <label class="form-label fw-semibold">Start Time</label>
+                            <input type="time" id="StartTimeOnly" class="form-control" required />
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <label class="form-label fw-semibold">End Time</label>
+                            <input type="time" id="EndTimeOnly" class="form-control" required />
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <label asp-for="Item.TotalHours" class="form-label fw-semibold"></label>
+                            <input asp-for="Item.TotalHours" type="number" step="0.01" id="Item_TotalHours" class="form-control" readonly />
+                        </div>
+                        <div class="col-md-12 mb-3">
+                            <label asp-for="Item.Reason" class="form-label fw-semibold"></label>
+                            <textarea asp-for="Item.Reason" id="Item_Reason" class="form-control" rows="3" placeholder="Reason for overtime..."></textarea>
+                            <span asp-validation-for="Item.Reason" class="text-danger small"></span>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer bg-light py-2">
+                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="resetForm()">
+                    <i class="fa-solid fa-rotate-left me-1"></i> Reset
+                </button>
+                <button id="save-draft-btn" type="button" class="btn btn-sm btn-secondary">
+                    <i class="fa-solid fa-floppy-disk me-1"></i> Save Draft
+                </button>
+                <button id="save-submit-btn" type="button" class="btn btn-sm btn-primary">
+                    <i class="fa-solid fa-paper-plane me-1"></i> Save & Submit
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+
+    <script>
+        function renderStatusBadge(status) {
+            switch ((status || '').toUpperCase()) {
+                case 'DRAFT': return '<span class="badge bg-secondary">Draft</span>';
+                case 'SUBMITTED': return '<span class="badge bg-warning text-dark">Need Approval</span>';
+                case 'APPROVED': return '<span class="badge bg-success">Approved</span>';
+                case 'REJECTED': return '<span class="badge bg-danger">Rejected</span>';
+                case 'PAID': return '<span class="badge bg-info text-dark">Paid</span>';
+                default: return '<span class="badge bg-light text-dark">Unknown</span>';
+            }
+        }
+
+        function formatTimeOnly(isoDateTime) {
+            if (!isoDateTime) return '-';
+            const d = new Date(isoDateTime);
+            if (isNaN(d)) return isoDateTime;
+            return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+        }
+
+        function toTimeInputValue(isoDateTime) {
+            if (!isoDateTime) return '';
+            const d = new Date(isoDateTime);
+            if (isNaN(d)) return '';
+            const hh = String(d.getHours()).padStart(2, '0');
+            const mm = String(d.getMinutes()).padStart(2, '0');
+            return `${hh}:${mm}`;
+        }
+
+        function syncDateTimeFields() {
+            const dateVal = $('#Item_OvertimeDate').val();
+            const startVal = $('#StartTimeOnly').val();
+            const endVal = $('#EndTimeOnly').val();
+
+            if (dateVal && startVal) {
+                $('#Item_StartTime').val(`${dateVal}T${startVal}:00`);
+            } else {
+                $('#Item_StartTime').val('');
+            }
+
+            if (dateVal && endVal) {
+                $('#Item_EndTime').val(`${dateVal}T${endVal}:00`);
+            } else {
+                $('#Item_EndTime').val('');
+            }
+
+            if (dateVal && startVal && endVal) {
+                const start = new Date(`${dateVal}T${startVal}:00`);
+                const end = new Date(`${dateVal}T${endVal}:00`);
+                if (!isNaN(start) && !isNaN(end) && end > start) {
+                    const diffHours = ((end - start) / (1000 * 60 * 60)).toFixed(2);
+                    $('#Item_TotalHours').val(diffHours);
+                } else {
+                    $('#Item_TotalHours').val('0.00');
+                }
+            } else {
+                $('#Item_TotalHours').val('0.00');
+            }
+        }
+
+        function resetForm() {
+            $('#OvertimeRequestForm')[0].reset();
+            $('#Item_Id').val('0');
+            $('input[name="Mode"]').val('0');
+            $('#Item_EmployeeId, #Item_OvertimeCode').empty().val(null).trigger('change');
+            $('#Item_StartTime').val('');
+            $('#Item_EndTime').val('');
+            $('#Item_TotalHours').val('0.00');
+            if ($('#OvertimeRequestForm').data('validator')) {
+                $('#OvertimeRequestForm').validate().resetForm();
+            }
+        }
+
+        function showModal(id) {
+            $('#modalTitle').text(id ? 'Edit Overtime Request' : 'Add Overtime Request');
+            resetForm();
+            if (!id) {
+                $('input[name="Mode"]').val('0');
+                const today = new Date().toISOString().split('T')[0];
+                $('#Item_OvertimeDate').val(today);
+                $('#StartTimeOnly').val('17:00');
+                $('#EndTimeOnly').val('19:00');
+                syncDateTimeFields();
+
+                const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('OvertimeRequestModal'));
+                modal.show();
+            } else {
+                $('input[name="Mode"]').val('1');
+                $.get('@Url.Action("GetData", "OvertimeRequest")', { id: id }, function (data) {
+                    if (data) {
+                        $('#Item_Id').val(data.id);
+                        $('#Item_OvertimeDate').val(data.overtimeDate);
+                        $('#StartTimeOnly').val(toTimeInputValue(data.startTime));
+                        $('#EndTimeOnly').val(toTimeInputValue(data.endTime));
+                        $('#Item_Reason').val(data.reason);
+
+                        if (data.employeeId) {
+                            const option = new Option(data.employeeName || data.employeeId, data.employeeId, true, true);
+                            $('#Item_EmployeeId').append(option).trigger('change');
+                        }
+                        if (data.overtimeCode) {
+                            const otOption = new Option(`[${data.overtimeCode}] ${data.overtimeName || ''}`, data.overtimeCode, true, true);
+                            $('#Item_OvertimeCode').append(otOption).trigger('change');
+                        }
+
+                        syncDateTimeFields();
+                        const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('OvertimeRequestModal'));
+                        modal.show();
+                    }
+                });
+            }
+        }
+
+        function saveOvertime(submitImmediately) {
+            syncDateTimeFields();
+            const form = $('#OvertimeRequestForm')[0];
+            if (!$(form).valid()) return;
+
+            const formData = new FormData(form);
+            formData.append('submitImmediately', submitImmediately);
+
+            $.ajax({
+                type: 'POST',
+                url: '@Url.Action("SaveAsync", "OvertimeRequest")',
+                data: formData,
+                processData: false,
+                contentType: false,
+                beforeSend: function () {
+                    $('#save-draft-btn, #save-submit-btn').prop('disabled', true);
+                },
+                success: function (response) {
+                    if (response.success) {
+                        notify.success(response.message);
+                        $('#main-table').DataTable().ajax.reload(null, false);
+                        const modal = bootstrap.Modal.getInstance(document.getElementById('OvertimeRequestModal'));
+                        if (modal) modal.hide();
+                    } else {
+                        notify.warning(response.message);
+                    }
+                },
+                error: function (xhr) {
+                    if (xhr.status === 401 || xhr.status === 403) return;
+                    notify.error('An error occurred while saving Overtime Request.');
+                },
+                complete: function () {
+                    $('#save-draft-btn, #save-submit-btn').prop('disabled', false);
+                }
+            });
+        }
+
+        function submitRow(id) {
+            Swal.fire({
+                title: 'Submit Overtime Request?',
+                text: 'Submitted overtime will be sent for approval.',
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonText: 'Yes, Submit',
+                cancelButtonText: 'Cancel'
+            }).then((result) => {
+                if (!result.isConfirmed) return;
+
+                $.ajax({
+                    type: 'POST',
+                    url: `@Url.Action("Submit", "OvertimeRequest")?id=${id}`,
+                    headers: {
+                        'RequestVerificationToken': $('input[name="__RequestVerificationToken"]').val()
+                    },
+                    success: function (response) {
+                        if (response.success) {
+                            notify.success(response.message);
+                            $('#main-table').DataTable().ajax.reload(null, false);
+                        } else {
+                            notify.warning(response.message);
+                        }
+                    },
+                    error: function (xhr) {
+                        if (xhr.status === 401 || xhr.status === 403) return;
+                        notify.error('Failed to submit Overtime Request.');
+                    }
+                });
+            });
+        }
+
+        function deleteRow(id) {
+            $.ajax({
+                url: '@Url.Action("Delete", "OvertimeRequest")',
+                type: 'DELETE',
+                data: { id: id },
+                headers: {
+                    'RequestVerificationToken': $('input[name="__RequestVerificationToken"]').val()
+                },
+                success: function (response) {
+                    if (response.success) {
+                        notify.success(response.message);
+                        $('#main-table').DataTable().ajax.reload(null, false);
+                    } else {
+                        notify.warning(response.message);
+                    }
+                },
+                error: function (xhr) {
+                    if (xhr.status === 401 || xhr.status === 403) return;
+                    notify.error('An error occurred while deleting Overtime Request.');
+                }
+            });
+        }
+
+        $(document).ready(function () {
+            $('#Item_EmployeeId').select2({
+                theme: 'bootstrap4',
+                dropdownParent: $('#OvertimeRequestModal'),
+                allowClear: true,
+                placeholder: 'Search Employee...',
+                ajax: {
+                    url: '@Url.Action("GetEmployeeDropdown", "OvertimeRequest")',
+                    dataType: 'json',
+                    delay: 250,
+                    data: params => ({ searchTerm: params.term }),
+                    processResults: data => ({ results: data }),
+                    cache: false
+                }
+            });
+
+            $('#Item_OvertimeCode').select2({
+                theme: 'bootstrap4',
+                dropdownParent: $('#OvertimeRequestModal'),
+                allowClear: true,
+                placeholder: 'Select Overtime Type (optional)...',
+                ajax: {
+                    url: '@Url.Action("GetOvertimeTypeDropdown", "OvertimeRequest")',
+                    dataType: 'json',
+                    delay: 250,
+                    data: params => ({ searchTerm: params.term }),
+                    processResults: data => ({ results: data }),
+                    cache: false
+                }
+            });
+
+            $('#Item_OvertimeDate, #StartTimeOnly, #EndTimeOnly').on('change', syncDateTimeFields);
+
+            $('#main-table').DataTable({
+                processing: true,
+                serverSide: true,
+                responsive: true,
+                autoWidth: false,
+                ajax: {
+                    url: '@Url.Action("GetList", "OvertimeRequest")',
+                    type: 'POST',
+                    contentType: 'application/json',
+                    data: d => JSON.stringify(d)
+                },
+                columns: [
+                    { data: 'employeeName', title: 'Employee', render: d => d || '-' },
+                    { data: 'overtimeName', title: 'Overtime Type', render: d => d || '-' },
+                    { data: 'overtimeDate', title: 'Date' },
+                    { data: 'startTime', title: 'Start', render: formatTimeOnly },
+                    { data: 'endTime', title: 'End', render: formatTimeOnly },
+                    { data: 'totalHours', title: 'Hours', className: 'text-center' },
+                    {
+                        data: 'totalAmount',
+                        title: 'Amount (IDR)',
+                        className: 'text-end',
+                        render: d => d != null ? Number(d).toLocaleString('id-ID', { minimumFractionDigits: 2 }) : '-'
+                    },
+                    { data: 'reason', title: 'Reason' },
+                    {
+                        data: 'status',
+                        title: 'Status',
+                        className: 'text-center',
+                        render: renderStatusBadge
+                    },
+                    {
+                        data: null,
+                        title: 'Action',
+                        orderable: false,
+                        searchable: false,
+                        className: 'text-center not-export',
+                        render: function (data, type, row) {
+                            const status = (row.status || '').toUpperCase();
+                            if (status !== 'DRAFT' && status !== 'SUBMITTED') {
+                                return '<span class="text-muted small"><i class="fa-solid fa-lock me-1"></i>Processed</span>';
+                            }
+
+                            let actions = '';
+                            if (status === 'DRAFT') {
+                                actions += `
+                                    <a href="javascript:void(0)" onclick="submitRow('${row.id}')" title="Submit for Approval">
+                                        <i class="fa-solid fa-paper-plane text-success"></i>
+                                    </a>`;
+                            }
+                            actions += `
+                                <a href="javascript:void(0)" onclick="showModal('${row.id}')" title="Edit">
+                                    <i class="fa-solid fa-pen-to-square text-primary"></i>
+                                </a>
+                                <a href="javascript:void(0)" onclick="confirmDelete(() => deleteRow('${row.id}'))" title="Delete">
+                                    <i class="fa-solid fa-trash text-danger"></i>
+                                </a>`;
+
+                            return `<div class="d-flex justify-content-center gap-2">${actions}</div>`;
+                        }
+                    }
+                ],
+                dom: "B<'row mb-3'<'col-md-6'l><'col-md-6 text-end'f>>rt<'row mt-3'<'col-md-6'i><'col-md-6'p>>",
+                buttons: [
+                    { extend: 'csvHtml5', className: 'btn-export-csv d-none', title: '@Model.Title', exportOptions: { columns: ':not(.not-export)' } },
+                    { extend: 'pdfHtml5', className: 'btn-export-pdf d-none', title: '@Model.Title', exportOptions: { columns: ':not(.not-export)' } }
+                ]
+            });
+
+            $('#csv-export').on('click', () => $('.btn-export-csv').trigger('click'));
+            $('#pdf-export').on('click', () => $('.btn-export-pdf').trigger('click'));
+            $('#add-new').on('click', () => showModal());
+            $('#save-draft-btn').on('click', () => saveOvertime(false));
+            $('#save-submit-btn').on('click', () => saveOvertime(true));
+        });
+    </script>
+}
+

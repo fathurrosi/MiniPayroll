@@ -353,11 +353,27 @@ decimal cappedMonthly = Math.Min(monthly, biaya.MaxMonthly);
 
         public async Task LockPayroll(int payrollRunId)
         {
-            var run = await _payrollRunRepo.FindAsync(t => t.Id == payrollRunId);
+            var run = await _payrollRunRepo.FindAsync(t => t.Id == payrollRunId)
+                ?? throw new KeyNotFoundException($"Payroll run ID {payrollRunId} not found.");
 
             run.Status = "LOCKED";
-
             await _payrollRunRepo.UpdateAsync(run);
+
+            if (run.PeriodYear.HasValue && run.PeriodMonth.HasValue)
+            {
+                var approvedOvertimes = await _overtimeRepo.GetListAsync(x =>
+                    x.OvertimeDate.Year == run.PeriodYear.Value &&
+                    x.OvertimeDate.Month == run.PeriodMonth.Value &&
+                    x.Status == nameof(OvertimeStatus.APPROVED));
+
+                foreach (var ot in approvedOvertimes)
+                {
+                    ot.Status = nameof(OvertimeStatus.PAID);
+                    ot.UpdatedDate = DateTime.Now;
+                    ot.UpdatedBy = _context.Username;
+                    await _overtimeRepo.UpdateAsync(ot);
+                }
+            }
         }
 
 

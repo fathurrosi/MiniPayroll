@@ -11,6 +11,8 @@ public partial class TblOvertime
 
     public int EmployeeId { get; set; }
 
+    public string OvertimeCode { get; set; }
+
     public DateOnly OvertimeDate { get; set; }
 
     public DateTime StartTime { get; set; }
