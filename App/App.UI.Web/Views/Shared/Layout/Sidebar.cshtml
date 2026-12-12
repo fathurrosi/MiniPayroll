@@ -10,6 +10,14 @@
 }
 @model VwUserDto
 <aside class="app-sidebar bg-body-secondary shadow" data-bs-theme="dark">
+    <script>
+        (function () {
+            var t = localStorage.getItem('app-theme') || 'auto';
+            if (t !== 'auto') {
+                document.currentScript.parentElement.removeAttribute('data-bs-theme');
+            }
+        })();
+    </script>
     <!--begin::Sidebar Brand-->
     <div class="sidebar-brand">
         <!--begin::Brand Link-->

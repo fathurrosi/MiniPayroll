@@ -33,7 +33,7 @@
     }
 
     #permissionTable tbody tr:hover {
-        background-color: rgba(0, 0, 0, 0.02);
+        background-color: rgba(var(--bs-emphasis-color-rgb), 0.03);
     }
 </style>
 <div class="container-fluid">
@@ -81,7 +81,7 @@
 
             <div class="card shadow-sm border-0 h-100">
 
-                <div class="card-header bg-white border-bottom py-3">
+                <div class="card-header bg-body border-bottom py-3">
                     <div class="d-flex justify-content-between align-items-center">
                         <div>
                             <div class="fw-semibold">
@@ -93,7 +93,7 @@
                             </small>
                         </div>
 
-                        <span class="badge bg-light text-dark">
+                        <span class="badge bg-secondary-subtle text-body">
                             @Model.Roles.Count
                         </span>
                     </div>
@@ -151,7 +151,7 @@
             <div class="card shadow-sm border-0">
 
                 <!-- Permission Header -->
-                <div class="card-header bg-white border-bottom py-3">
+                <div class="card-header bg-body border-bottom py-3">
 
                     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
 
@@ -178,7 +178,7 @@
                 </div>
 
                 <!-- Filters -->
-                <div class="card-body border-bottom bg-light py-3">
+                <div class="card-body border-bottom bg-body-tertiary py-3">
 
                     <div class="row g-2 align-items-center">
 
@@ -216,7 +216,7 @@
                         <table class="table table-bordered table-hover align-middle mb-0"
                                id="permissionTable">
 
-                            <thead class="table-light">
+                            <thead class="table-secondary">
 
                                 <tr class="text-center align-middle">
 
@@ -263,7 +263,7 @@
                     </div>
                 </div>
                 <!-- Footer -->
-                <div class="card-footer bg-white border-top">
+                <div class="card-footer bg-body border-top">
                     <div class="d-flex justify-content-between align-items-center">
                         <small class="text-muted">
                             <i class="fa-solid fa-circle-info me-1"></i>

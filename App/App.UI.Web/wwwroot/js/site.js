@@ -208,3 +208,62 @@ function initDataTable(selector, ajaxUrl, columns, title) {
         ]
     });
 }
+
+(function () {
+    const STORAGE_KEY = 'app-theme';
+
+    const getStoredTheme = () => localStorage.getItem(STORAGE_KEY) || 'auto';
+
+    const setTheme = (theme) => {
+        const sidebar = document.querySelector('.app-sidebar');
+        if (theme === 'auto') {
+            document.documentElement.setAttribute('data-bs-theme', 'light');
+            if (sidebar) {
+                sidebar.setAttribute('data-bs-theme', 'dark');
+            }
+        } else {
+            document.documentElement.setAttribute('data-bs-theme', theme);
+            if (sidebar) {
+                sidebar.removeAttribute('data-bs-theme');
+            }
+        }
+    };
+
+    const showActiveTheme = (theme) => {
+        const activeIcon = document.querySelector('#bd-theme .theme-icon-active');
+        const iconMap = {
+            light: 'bi-sun-fill',
+            dark: 'bi-moon-stars-fill',
+            auto: 'bi-circle-half'
+        };
+
+        if (activeIcon) {
+            activeIcon.className = `bi ${iconMap[theme] || 'bi-circle-half'} theme-icon-active`;
+        }
+
+        document.querySelectorAll('[data-bs-theme-value]').forEach((btn) => {
+            const isMatch = btn.getAttribute('data-bs-theme-value') === theme;
+            btn.classList.toggle('active', isMatch);
+            btn.setAttribute('aria-pressed', String(isMatch));
+            const check = btn.querySelector('.theme-check');
+            if (check) {
+                check.classList.toggle('d-none', !isMatch);
+            }
+        });
+    };
+
+    window.addEventListener('DOMContentLoaded', () => {
+        const currentTheme = getStoredTheme();
+        setTheme(currentTheme);
+        showActiveTheme(currentTheme);
+
+        document.querySelectorAll('[data-bs-theme-value]').forEach((toggle) => {
+            toggle.addEventListener('click', () => {
+                const theme = toggle.getAttribute('data-bs-theme-value');
+                localStorage.setItem(STORAGE_KEY, theme);
+                setTheme(theme);
+                showActiveTheme(theme);
+            });
+        });
+    });
+})();

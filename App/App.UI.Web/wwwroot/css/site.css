@@ -1,5 +1,5 @@
  .asp-key-readonly {
-    background-color: #e9ecef;
+    background-color: var(--bs-secondary-bg);
     cursor: not-allowed;
     pointer-events: none;
 }

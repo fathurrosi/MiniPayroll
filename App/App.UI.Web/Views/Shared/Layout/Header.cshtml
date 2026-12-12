@@ -121,6 +121,42 @@
         </div>
     </li>
     <!--end::Notifications Dropdown Menu-->
+    <!--begin::Theme Switcher-->
+    <li class="nav-item dropdown">
+        <button class="btn btn-link nav-link py-2 px-2 d-flex align-items-center"
+                id="bd-theme"
+                type="button"
+                aria-expanded="false"
+                data-bs-toggle="dropdown"
+                data-bs-display="static"
+                aria-label="Toggle theme">
+            <i class="bi bi-sun-fill theme-icon-active"></i>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end shadow" aria-labelledby="bd-theme" style="min-width: 140px;">
+            <li>
+                <button type="button" class="dropdown-item d-flex align-items-center" data-bs-theme-value="light" aria-pressed="false">
+                    <i class="bi bi-sun-fill me-2 opacity-75"></i>
+                    Light
+                    <i class="bi bi-check2 ms-auto d-none theme-check"></i>
+                </button>
+            </li>
+            <li>
+                <button type="button" class="dropdown-item d-flex align-items-center" data-bs-theme-value="dark" aria-pressed="false">
+                    <i class="bi bi-moon-stars-fill me-2 opacity-75"></i>
+                    Dark
+                    <i class="bi bi-check2 ms-auto d-none theme-check"></i>
+                </button>
+            </li>
+            <li>
+                <button type="button" class="dropdown-item d-flex align-items-center" data-bs-theme-value="auto" aria-pressed="false">
+                    <i class="bi bi-circle-half me-2 opacity-75"></i>
+                    Auto
+                    <i class="bi bi-check2 ms-auto d-none theme-check"></i>
+                </button>
+            </li>
+        </ul>
+    </li>
+    <!--end::Theme Switcher-->
     <!--begin::Fullscreen Toggle-->
     <li class="nav-item">
         <a class="nav-link" href="#" data-lte-toggle="fullscreen">
