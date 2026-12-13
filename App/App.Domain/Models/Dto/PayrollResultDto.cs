@@ -59,5 +59,13 @@ namespace App.Domain.Models.Dto
         public decimal? BpjsKesehatanCompany { get; set; }
 
         public decimal? BpjsKetenagakerjaanCompany { get; set; }
+
+        public string? EmployeeCode { get; set; }
+
+        public string? EmployeeName { get; set; }
+
+        public string? Department { get; set; }
+
+        public string? Position { get; set; }
     }
 }

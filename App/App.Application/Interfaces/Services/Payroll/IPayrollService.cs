@@ -1,4 +1,5 @@
 using App.Domain.Models.Dto;
+using App.Domain.Models.Dto.Payroll;
 
 namespace App.Application.Interfaces.Services.Payroll
 {
@@ -9,6 +10,9 @@ namespace App.Application.Interfaces.Services.Payroll
         PayrollResultDto CalculatePayroll(PayrollEmployeeDto input);
         Task RunPayroll(int year, int month);
         Task LockPayroll(int payrollRunId);
+        Task<List<PayrollRunDto>> GetPayrollRunsAsync();
+        Task<List<PayrollResultDto>> GetPayrollResultsAsync(int payrollRunId);
+        Task<PayslipDetailDto?> GetPayslipDetailAsync(int payrollResultId);
     }
 }
 

@@ -4,12 +4,14 @@ using App.Application.Interfaces.Services.Payroll;
 using App.Domain.Entities;
 using App.Domain.Enums;
 using App.Domain.Models.Dto;
+using App.Domain.Models.Dto.Payroll;
 using App.Infrastructure.Data;
 using App.Infrastructure.Services.Masters;
 using MapsterMapper;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text;
 
 namespace App.Infrastructure.Services.Payroll
@@ -20,6 +22,7 @@ namespace App.Infrastructure.Services.Payroll
         private readonly IGenericRepository<TblOvertimeCalculation> _overtimeCalculationRepo;        
         private readonly IGenericRepository<TblEmployeeAllowance> _allowanceRepo;
         private readonly IGenericRepository<TblLeaveRequest> _LeaveRequestRepo;
+        private readonly IGenericRepository<TblLeaveType> _leaveTypeRepo;
         private readonly IGenericRepository<TblAttendance> _attendanceRepo;
         private readonly IGenericRepository<TblOvertime> _overtimeRepo;
         private readonly IGenericRepository<TblPayrollResult> _payrollResultRepo;
@@ -43,6 +46,8 @@ namespace App.Infrastructure.Services.Payroll
         //    .OrderByDescending(x => x.EffectiveDate)
         //    .FirstAsync();
         private readonly IGenericRepository<TblEmployee> _employeeRepo;
+        private readonly IGenericRepository<TblCompanyProfile> _companyProfileRepo;
+        private readonly IGenericRepository<TblAllowance> _allowanceMasterRepo;
 
         private readonly IGenericRepository<TblPtkp> _ptkpRepo;
         private readonly ILogger<ShiftPatternService> _logger;
@@ -52,6 +57,7 @@ namespace App.Infrastructure.Services.Payroll
             IGenericRepository<TblOvertimeCalculation> overtimeCalculationRepo,
         IGenericRepository<TblEmployeeAllowance> allowanceRepo,
             IGenericRepository<TblLeaveRequest> LeaveRequestRepo,
+            IGenericRepository<TblLeaveType> leaveTypeRepo,
             IGenericRepository<TblAttendance> attendanceRepo,
         IGenericRepository<TblOvertime> overtimeRepo,
              IGenericRepository<TblPayrollPolicy> payrollPolicyRepo,
@@ -65,12 +71,15 @@ namespace App.Infrastructure.Services.Payroll
             IGenericRepository<TblBiayaJabatanConfig> BiayaJabatanRepo,
             IGenericRepository<TblPph21Bracket> pph21BracketRepo,
             IGenericRepository<TblPayrollRun> payrollRunRepo,
+            IGenericRepository<TblCompanyProfile> companyProfileRepo,
+            IGenericRepository<TblAllowance> allowanceMasterRepo,
             IMapper mapper)
         {
              _ptkpRepo= ptkpRepo;
             _overtimeCalculationRepo = overtimeCalculationRepo;
             _allowanceRepo = allowanceRepo;
             _LeaveRequestRepo = LeaveRequestRepo;
+            _leaveTypeRepo = leaveTypeRepo;
             _attendanceRepo = attendanceRepo;
             _overtimeRepo = overtimeRepo;
             _payrollPolicyRepo = payrollPolicyRepo;
@@ -86,6 +95,8 @@ namespace App.Infrastructure.Services.Payroll
             _payrollRunRepo = payrollRunRepo;
             _employeePayrollRepo = employeePayrollRepo;
             _employeeRepo = empRepo;
+            _companyProfileRepo = companyProfileRepo;
+            _allowanceMasterRepo = allowanceMasterRepo;
 
         }
 
@@ -385,16 +396,51 @@ decimal cappedMonthly = Math.Min(monthly, biaya.MaxMonthly);
 
         public async Task RunPayroll(int year, int month)
         {
-            var run = new TblPayrollRun
+            if (month < 1 || month > 12)
+                throw new ArgumentOutOfRangeException(nameof(month), "Month must be between 1 and 12.");
+
+            var existingRuns = await _payrollRunRepo.GetListAsync(x =>
+                x.PeriodYear == year &&
+                x.PeriodMonth == month);
+
+            if (existingRuns.Any(x => string.Equals(x.Status, "LOCKED", StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidOperationException($"Payroll periode {month:D2}/{year} sudah berstatus LOCKED dan tidak dapat diproses ulang.");
+
+            var run = existingRuns
+                .OrderByDescending(x => x.Id)
+                .FirstOrDefault(x => string.Equals(x.Status, "DRAFT", StringComparison.OrdinalIgnoreCase));
+
+            if (run != null)
             {
-                PeriodYear = year,
-                PeriodMonth = month,
-                Status = "DRAFT"
-            };
+                var existingResults = await _payrollResultRepo.GetListAsync(x => x.PayrollRunId == run.Id);
+                if (existingResults.Count > 0)
+                    await _payrollResultRepo.RemoveRangeAsync(existingResults);
 
-            await _payrollRunRepo.AddAsync(run);
+                run.CreatedDate = DateTime.Now;
+                run.CreatedBy = _context.Username;
+                await _payrollRunRepo.UpdateAsync(run);
+            }
+            else
+            {
+                run = new TblPayrollRun
+                {
+                    PeriodYear = year,
+                    PeriodMonth = month,
+                    Status = "DRAFT",
+                    CreatedDate = DateTime.Now,
+                    CreatedBy = _context.Username
+                };
 
-            var employees = await _employeeRepo.GetListAsync();
+                await _payrollRunRepo.AddAsync(run);
+            }
+
+            var periodStart = new DateTime(year, month, 1);
+            var periodEnd = periodStart.AddMonths(1).AddDays(-1);
+
+            var employees = await _employeeRepo.GetListAsync(e =>
+                e.IsActive &&
+                (!e.HireDate.HasValue || e.HireDate.Value <= periodEnd) &&
+                (!e.ResignDate.HasValue || e.ResignDate.Value >= periodStart));
 
             foreach (var emp in employees)
             {
@@ -419,8 +465,162 @@ decimal cappedMonthly = Math.Min(monthly, biaya.MaxMonthly);
                     CreatedDate = DateTime.Now
                 });
             }
+        }
 
-            //await _db.SaveChangesAsync();
+        public async Task<List<PayrollRunDto>> GetPayrollRunsAsync()
+        {
+            var runs = await _payrollRunRepo.GetListAsync();
+            if (runs.Count == 0)
+                return new List<PayrollRunDto>();
+
+            var allResults = await _payrollResultRepo.GetListAsync();
+            var grouped = allResults
+                .GroupBy(r => r.PayrollRunId)
+                .ToDictionary(g => g.Key, g => new
+                {
+                    Count = g.Count(),
+                    Gross = g.Sum(x => x.GrossSalary ?? 0m),
+                    Net = g.Sum(x => x.NetSalary ?? 0m)
+                });
+
+            return runs
+                .OrderByDescending(r => r.PeriodYear ?? 0)
+                .ThenByDescending(r => r.PeriodMonth ?? 0)
+                .ThenByDescending(r => r.Id)
+                .Select(r =>
+                {
+                    grouped.TryGetValue(r.Id, out var summary);
+                    return new PayrollRunDto
+                    {
+                        Id = r.Id,
+                        PeriodYear = r.PeriodYear ?? 0,
+                        PeriodMonth = r.PeriodMonth ?? 0,
+                        Status = r.Status ?? "DRAFT",
+                        CreatedDate = r.CreatedDate,
+                        CreatedBy = r.CreatedBy,
+                        EmployeeCount = summary?.Count ?? 0,
+                        TotalGrossSalary = summary?.Gross ?? 0m,
+                        TotalNetSalary = summary?.Net ?? 0m
+                    };
+                })
+                .ToList();
+        }
+
+        public async Task<List<PayrollResultDto>> GetPayrollResultsAsync(int payrollRunId)
+        {
+            var results = await _payrollResultRepo.GetListAsync(x => x.PayrollRunId == payrollRunId);
+            if (results.Count == 0)
+                return new List<PayrollResultDto>();
+
+            var employeeIds = results.Select(r => r.EmployeeId).Distinct().ToList();
+            var employees = (await _employeeRepo.GetListAsync(e => employeeIds.Contains(e.EmployeeId)))
+                .ToDictionary(e => e.EmployeeId);
+
+            return results
+                .Select(r =>
+                {
+                    employees.TryGetValue(r.EmployeeId, out var emp);
+                    return new PayrollResultDto
+                    {
+                        Id = r.Id,
+                        PayrollRunId = r.PayrollRunId,
+                        EmployeeId = r.EmployeeId,
+                        EmployeeCode = emp?.EmployeeCode,
+                        EmployeeName = emp?.FullName,
+                        Department = emp?.Department,
+                        Position = emp?.Position,
+                        BasicSalary = r.BasicSalary,
+                        Allowance = r.Allowance,
+                        Overtime = r.Overtime,
+                        GrossSalary = r.GrossSalary,
+                        Bpjskesehatan = r.Bpjskesehatan,
+                        Bpjsketenagakerjaan = r.Bpjsketenagakerjaan,
+                        BiayaJabatan = r.BiayaJabatan,
+                        Pph21 = r.Pph21,
+                        TotalDeduction = r.TotalDeduction,
+                        NetSalary = r.NetSalary,
+                        CreatedDate = r.CreatedDate
+                    };
+                })
+                .OrderBy(r => r.EmployeeCode)
+                .ThenBy(r => r.EmployeeName)
+                .ToList();
+        }
+
+        public async Task<PayslipDetailDto?> GetPayslipDetailAsync(int payrollResultId)
+        {
+            var result = await _payrollResultRepo.FindAsync(x => x.Id == payrollResultId);
+            if (result == null)
+                return null;
+
+            var run = await _payrollRunRepo.FindAsync(x => x.Id == result.PayrollRunId);
+            var emp = await _employeeRepo.FindAsync(x => x.EmployeeId == result.EmployeeId);
+            var company = (await _companyProfileRepo.GetListAsync(c => c.IsActive))
+                .OrderByDescending(c => c.CompanyProfileId)
+                .FirstOrDefault()
+                ?? await _companyProfileRepo.GetFirstOrDefaultAsync();
+
+            var empAllowances = await _allowanceRepo.GetListAsync(a => a.EmployeeId == result.EmployeeId && a.IsActive);
+            var allowanceMasters = (await _allowanceMasterRepo.GetListAsync())
+                .ToDictionary(a => a.Id, a => a.AllowanceName);
+
+            var allowanceItems = empAllowances
+                .Select(a => new PayslipComponentItemDto
+                {
+                    Name = allowanceMasters.TryGetValue(a.AllowanceId, out var name) ? name : $"Allowance #{a.AllowanceId}",
+                    Amount = a.Amount
+                })
+                .ToList();
+
+            int year = run?.PeriodYear ?? DateTime.Now.Year;
+            int month = run?.PeriodMonth ?? DateTime.Now.Month;
+            string periodLabel = new DateTime(year, Math.Clamp(month, 1, 12), 1)
+                .ToString("MMMM yyyy", CultureInfo.InvariantCulture);
+
+            decimal bpjsKes = result.Bpjskesehatan ?? 0m;
+            decimal bpjsTk = result.Bpjsketenagakerjaan ?? 0m;
+            decimal pph21 = result.Pph21 ?? 0m;
+            decimal totalDeduction = result.TotalDeduction ?? 0m;
+            decimal attendanceDeduction = Math.Max(0m, totalDeduction - (bpjsKes + bpjsTk + pph21));
+
+            return new PayslipDetailDto
+            {
+                PayrollResultId = result.Id,
+                PayrollRunId = result.PayrollRunId,
+                PeriodYear = year,
+                PeriodMonth = month,
+                PeriodLabel = periodLabel,
+                RunStatus = run?.Status ?? "DRAFT",
+                GeneratedDate = result.CreatedDate,
+                CompanyName = company?.CompanyName ?? "MiniPayroll",
+                CompanyAddress = company?.CompanyAddress ?? string.Empty,
+                CompanyPhone = company?.PhoneNumber,
+                CompanyEmail = company?.Email,
+                CompanyTaxNumber = company?.TaxNumber,
+                CompanyLogoPath = company?.LogoFilePath,
+                EmployeeId = result.EmployeeId,
+                EmployeeCode = emp?.EmployeeCode ?? "-",
+                FullName = emp?.FullName ?? "-",
+                Gender = emp?.Gender,
+                Department = emp?.Department,
+                Position = emp?.Position,
+                Ptkpcode = emp?.Ptkpcode,
+                Npwp = emp?.Npwp,
+                BankName = emp?.BankName,
+                BankAccountNumber = emp?.BankAccountNumber,
+                BasicSalary = result.BasicSalary ?? 0m,
+                Allowance = result.Allowance ?? 0m,
+                Overtime = result.Overtime ?? 0m,
+                GrossSalary = result.GrossSalary ?? 0m,
+                AllowanceItems = allowanceItems,
+                Bpjskesehatan = bpjsKes,
+                Bpjsketenagakerjaan = bpjsTk,
+                BiayaJabatan = result.BiayaJabatan ?? 0m,
+                Pph21 = pph21,
+                AttendanceDeduction = attendanceDeduction,
+                TotalDeduction = totalDeduction,
+                NetSalary = result.NetSalary ?? 0m
+            };
         }
 
         public async Task LockPayroll(int payrollRunId)
@@ -537,7 +737,8 @@ decimal cappedMonthly = Math.Min(monthly, biaya.MaxMonthly);
                 await CalculateAttendanceDeduction(
                     employee.EmployeeId,
                     year,
-                    month);
+                    month,
+                    employee.BasicSalary);
 
             // =====================================
             // Result
@@ -560,29 +761,24 @@ decimal cappedMonthly = Math.Min(monthly, biaya.MaxMonthly);
         private async Task<decimal> CalculateAttendanceDeduction(
     int employeeId,
     int year,
-    int month)
+    int month,
+    decimal fallbackBasicSalary = 0m)
         {
-            //var employeePayroll = await _db.tbl_EmployeePayroll
-            //    .Where(x =>
-            //        x.EmployeeId == employeeId &&
-            //        x.IsActive)
-            //    .OrderByDescending(x => x.EffectiveDate)
-            //    .FirstOrDefaultAsync();
-
             var employeePayrollList = await _employeePayrollRepo
              .GetListAsync(x =>
                  x.EmployeeId == employeeId &&
                  x.IsActive);
 
             var employeePayroll = employeePayrollList.OrderByDescending(x => x.EffectiveDate).FirstOrDefault();
-            if (employeePayroll == null)
-                return 0;
+            decimal monthlySalary = employeePayroll?.BasicSalary ?? fallbackBasicSalary;
+            if (monthlySalary <= 0m)
+                return 0m;
 
             var policyList = await _payrollPolicyRepo.GetListAsync(x => x.IsActive);
 
             var policy = policyList.OrderByDescending(x => x.EffectiveDate).FirstOrDefault();
-
-            decimal monthlySalary = employeePayroll.BasicSalary;
+            if (policy == null || policy.WorkingDaysPerMonth <= 0)
+                return 0m;
 
             decimal dailySalary =
                 monthlySalary / policy.WorkingDaysPerMonth;
@@ -638,26 +834,34 @@ decimal cappedMonthly = Math.Min(monthly, biaya.MaxMonthly);
             // UNPAID LEAVE
             //------------------------------------
 
+            var periodStart = new DateOnly(year, month, 1);
+            var periodEnd = periodStart.AddMonths(1).AddDays(-1);
+
+            var unpaidLeaveCodes = (await _leaveTypeRepo.GetListAsync(lt => !lt.IsPaid && lt.IsActive))
+                .Select(lt => lt.LeaveCode)
+                .Where(c => !string.IsNullOrWhiteSpace(c))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
             int unpaidLeaveDays = 0;
-            //await _LeaveRequestRepo.GetListAsync(x =>
-            //    x.EmployeeId == employeeId &&
-            //    x.Status == "APPROVED")
-            //.Join(
-            //    _db.tbl_LeaveType,
-            //    lr => lr.LeaveTypeId,
-            //    lt => lt.Id,
-            //    (lr, lt) => new
-            //    {
-            //        lr.StartDate,
-            //        lr.EndDate,
-            //        lt.IsPaid,
-            //        lr.TotalDays
-            //    })
-            //.Where(x =>
-            //    !x.IsPaid &&
-            //    x.StartDate.Year == year &&
-            //    x.StartDate.Month == month)
-            //.SumAsync(x => (int?)x.TotalDays) ?? 0;
+            if (unpaidLeaveCodes.Count > 0)
+            {
+                var approvedLeaves = await _LeaveRequestRepo.GetListAsync(lr =>
+                    lr.EmployeeId == employeeId &&
+                    lr.ApprovalStatus == true &&
+                    lr.StartDate <= periodEnd &&
+                    lr.EndDate >= periodStart);
+
+                foreach (var leave in approvedLeaves)
+                {
+                    if (string.IsNullOrWhiteSpace(leave.LeaveTypeCode) || !unpaidLeaveCodes.Contains(leave.LeaveTypeCode))
+                        continue;
+
+                    var overlapStart = leave.StartDate > periodStart ? leave.StartDate : periodStart;
+                    var overlapEnd = leave.EndDate < periodEnd ? leave.EndDate : periodEnd;
+                    if (overlapEnd >= overlapStart)
+                        unpaidLeaveDays += overlapEnd.DayNumber - overlapStart.DayNumber + 1;
+                }
+            }
 
             decimal unpaidLeaveDeduction =
                 unpaidLeaveDays * dailySalary;
