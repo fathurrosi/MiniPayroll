@@ -1,0 +1,549 @@
+@using App.Domain.Models
+@using App.Domain.Models.Dto.Payroll
+@model PageModel<PayslipDto>
+@{
+    ViewData["Title"] = $"Payroll - {Model.Title}";
+}
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="card shadow-sm full-height-card">
+            <div class="card-header py-2 px-3 bg-light">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <h6 class="mb-0 fw-semibold">
+                        <i class="fa-solid fa-file-invoice-dollar text-primary me-1"></i>
+                        @Model.Title
+                    </h6>
+                </div>
+            </div>
+
+            <div class="card-body p-2">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                    <small class="text-muted">Manajemen profil perusahaan &amp; konfigurasi slip gaji (Payslip).</small>
+                    <div class="d-flex gap-2">
+                        <button id="add-new" type="button" class="btn btn-sm btn-primary">
+                            <i class="fa-solid fa-plus me-1"></i> Add New
+                        </button>
+                        <button id="csv-export" type="button" class="btn btn-sm btn-outline-success">
+                            <i class="fa-solid fa-file-excel me-1"></i> Export CSV
+                        </button>
+                        <button id="pdf-export" type="button" class="btn btn-sm btn-outline-danger">
+                            <i class="fa-solid fa-file-pdf me-1"></i> Export PDF
+                        </button>
+                    </div>
+                </div>
+
+                <div class="table-responsive">
+                    <table id="main-table" class="table table-sm table-striped table-hover align-middle w-100 mb-0">
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Payslip Company Profile Modal -->
+<div class="modal fade"
+     id="PayslipModal"
+     tabindex="-1"
+     aria-labelledby="PayslipModalLabel"
+     aria-hidden="true"
+     data-bs-backdrop="static">
+
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header py-2 px-3 bg-light">
+                <h6 class="modal-title fw-bold" id="PayslipModalLabel">
+                    <i class="fa-solid fa-file-invoice-dollar text-primary me-2"></i>
+                    <span id="modalTitle">Add @Model.Title</span>
+                </h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <div class="modal-body py-3 px-4">
+                <form id="PayslipForm" autocomplete="off" novalidate>
+                    @Html.AntiForgeryToken()
+                    @Html.HiddenFor(model => model.Mode)
+                    @Html.HiddenFor(model => model.Title)
+                    @Html.HiddenFor(model => model.Item.CompanyPayslipId, new { id = "Item_CompanyPayslipId" })
+
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label for="Item_CompanyName" class="form-label fw-semibold small">
+                                Company Name <span class="text-danger">*</span>
+                            </label>
+                            <input asp-for="Item.CompanyName"
+                                   id="Item_CompanyName"
+                                   name="Item.CompanyName"
+                                   class="form-control form-control-sm"
+                                   maxlength="150"
+                                   required
+                                   placeholder="e.g. PT Mini Payroll Indonesia" />
+                            <div class="invalid-feedback small">
+                                Company name is required.
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label for="Item_TaxNumber" class="form-label fw-semibold small">
+                                Tax Number (NPWP)
+                            </label>
+                            <input asp-for="Item.TaxNumber"
+                                   id="Item_TaxNumber"
+                                   name="Item.TaxNumber"
+                                   class="form-control form-control-sm"
+                                   maxlength="50"
+                                   placeholder="e.g. 01.234.567.8-901.000" />
+                        </div>
+
+                        <div class="col-md-12">
+                            <label for="Item_CompanyAddress" class="form-label fw-semibold small">
+                                Company Address <span class="text-danger">*</span>
+                            </label>
+                            <textarea asp-for="Item.CompanyAddress"
+                                      id="Item_CompanyAddress"
+                                      name="Item.CompanyAddress"
+                                      class="form-control form-control-sm"
+                                      rows="2"
+                                      maxlength="500"
+                                      required
+                                      placeholder="e.g. Jl. Jend. Sudirman Kav. 52-53, Jakarta Selatan"></textarea>
+                            <div class="invalid-feedback small">
+                                Company address is required.
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label for="Item_PhoneNumber" class="form-label fw-semibold small">
+                                Phone Number
+                            </label>
+                            <input asp-for="Item.PhoneNumber"
+                                   id="Item_PhoneNumber"
+                                   name="Item.PhoneNumber"
+                                   class="form-control form-control-sm"
+                                   maxlength="50"
+                                   placeholder="e.g. (021) 555-1234" />
+                        </div>
+
+                        <div class="col-md-4">
+                            <label for="Item_Email" class="form-label fw-semibold small">
+                                Email
+                            </label>
+                            <input asp-for="Item.Email"
+                                   id="Item_Email"
+                                   name="Item.Email"
+                                   type="email"
+                                   class="form-control form-control-sm"
+                                   maxlength="100"
+                                   placeholder="e.g. hr@company.co.id" />
+                            <div class="invalid-feedback small">
+                                Please enter a valid email address.
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label for="Item_Website" class="form-label fw-semibold small">
+                                Website
+                            </label>
+                            <input asp-for="Item.Website"
+                                   id="Item_Website"
+                                   name="Item.Website"
+                                   class="form-control form-control-sm"
+                                   maxlength="150"
+                                   placeholder="e.g. https://www.company.co.id" />
+                        </div>
+
+                        <div class="col-md-6">
+                            <label for="Item_LogoFileName" class="form-label fw-semibold small">
+                                Logo File Name
+                            </label>
+                            <input asp-for="Item.LogoFileName"
+                                   id="Item_LogoFileName"
+                                   name="Item.LogoFileName"
+                                   class="form-control form-control-sm"
+                                   maxlength="150"
+                                   placeholder="e.g. company-logo.png" />
+                        </div>
+
+                        <div class="col-md-6">
+                            <label for="Item_LogoFilePath" class="form-label fw-semibold small">
+                                Logo File Path / URL
+                            </label>
+                            <input asp-for="Item.LogoFilePath"
+                                   id="Item_LogoFilePath"
+                                   name="Item.LogoFilePath"
+                                   class="form-control form-control-sm"
+                                   maxlength="300"
+                                   placeholder="e.g. ~/assets/img/logo.png" />
+                        </div>
+
+                        <div class="col-md-12 d-none" id="logoPreviewWrapper">
+                            <label class="form-label fw-semibold small d-block">Logo Preview</label>
+                            <img id="logoPreviewImg" src="" alt="Logo Preview" class="img-thumbnail" style="max-height: 64px; object-fit: contain;" />
+                        </div>
+
+                        <div class="col-md-12 mt-2">
+                            <div class="form-check form-switch d-flex align-items-center gap-2 ps-0">
+                                <input asp-for="Item.IsActive"
+                                       id="Item_IsActive"
+                                       name="Item.IsActive"
+                                       class="form-check-input ms-0"
+                                       type="checkbox"
+                                       role="switch"
+                                       style="cursor: pointer;"
+                                       value="true" />
+                                <label for="Item_IsActive" class="form-check-label fw-semibold small" style="cursor: pointer;">
+                                    Active Status
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+
+            <div class="modal-footer py-2 px-3 bg-light">
+                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="resetForm()">
+                    <i class="fa-solid fa-rotate-left me-1"></i> Reset
+                </button>
+                <button id="save-button" type="button" class="btn btn-sm btn-primary">
+                    <i class="fa-solid fa-floppy-disk me-1"></i> Save
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        function getModal() {
+            return bootstrap.Modal.getOrCreateInstance(document.getElementById('PayslipModal'));
+        }
+
+        function closeModal() {
+            getModal().hide();
+        }
+
+        function showModal(isEdit) {
+            $('#modalTitle').text(isEdit ? 'Edit @Model.Title' : 'Add @Model.Title');
+
+            if (!isEdit) {
+                resetForm();
+                $('#Mode').val('0'); // FormMode.Create
+            } else {
+                $('#Mode').val('1'); // FormMode.Edit
+            }
+
+            getModal().show();
+        }
+
+        function resetForm() {
+            const form = $('#PayslipForm')[0];
+            form.reset();
+            form.classList.remove('was-validated');
+
+            $('#Item_CompanyPayslipId').val('0');
+            $('#Item_CompanyName').val('').removeClass('is-invalid');
+            $('#Item_CompanyAddress').val('').removeClass('is-invalid');
+            $('#Item_PhoneNumber').val('');
+            $('#Item_Email').val('').removeClass('is-invalid');
+            $('#Item_Website').val('');
+            $('#Item_TaxNumber').val('');
+            $('#Item_LogoFileName').val('');
+            $('#Item_LogoFilePath').val('');
+            $('#Item_IsActive').prop('checked', true);
+            $('#Mode').val('0');
+            updateLogoPreview('');
+        }
+
+        function updateLogoPreview(path) {
+            const trimmed = (path || '').trim();
+            if (!trimmed) {
+                $('#logoPreviewWrapper').addClass('d-none');
+                $('#logoPreviewImg').attr('src', '');
+                return;
+            }
+            const resolved = trimmed.startsWith('~/') ? '/' + trimmed.substring(2) : trimmed;
+            $('#logoPreviewImg').attr('src', resolved);
+            $('#logoPreviewWrapper').removeClass('d-none');
+        }
+
+        $(document).ready(function () {
+            $('#Item_LogoFilePath').on('input change', function () {
+                updateLogoPreview($(this).val());
+            });
+
+            const table = $('#main-table').DataTable({
+                processing: true,
+                serverSide: true,
+                responsive: true,
+                autoWidth: false,
+                filter: true,
+                orderMulti: false,
+                order: [[0, 'asc']],
+                ajax: {
+                    url: '@Url.Action("GetList", "Payslip")',
+                    type: 'POST',
+                    contentType: 'application/json',
+                    data: function (d) {
+                        return JSON.stringify(d);
+                    },
+                    dataSrc: function (json) {
+                        return json.data || [];
+                    },
+                    error: function (xhr) {
+                        if (xhr.status === 401 || xhr.status === 403) return;
+                        notify.error('Failed to load Payslip data.');
+                    }
+                },
+                columnDefs: [
+                    {
+                        targets: -1,
+                        className: 'not-export'
+                    }
+                ],
+                columns: [
+                    {
+                        data: 'companyName',
+                        title: 'Company Name',
+                        render: function (data, type, row) {
+                            const name = data || '-';
+                            return `<span class="fw-semibold">${name}</span>`;
+                        }
+                    },
+                    {
+                        data: 'companyAddress',
+                        title: 'Address',
+                        render: function (data) {
+                            return data || '-';
+                        }
+                    },
+                    {
+                        data: 'phoneNumber',
+                        title: 'Phone',
+                        width: '130px',
+                        render: function (data) {
+                            return data || '-';
+                        }
+                    },
+                    {
+                        data: 'email',
+                        title: 'Email',
+                        render: function (data) {
+                            return data || '-';
+                        }
+                    },
+                    {
+                        data: 'website',
+                        title: 'Website',
+                        render: function (data) {
+                            return data || '-';
+                        }
+                    },
+                    {
+                        data: 'taxNumber',
+                        title: 'Tax Number',
+                        width: '150px',
+                        render: function (data) {
+                            return data || '-';
+                        }
+                    },
+                    {
+                        data: 'isActive',
+                        title: 'Status',
+                        className: 'text-center',
+                        width: '90px',
+                        orderable: false,
+                        searchable: false,
+                        render: function (data) {
+                            return data
+                                ? '<span class="badge bg-success">Active</span>'
+                                : '<span class="badge bg-secondary">Inactive</span>';
+                        }
+                    },
+                    {
+                        data: null,
+                        title: 'Action',
+                        orderable: false,
+                        searchable: false,
+                        className: 'text-center action-col',
+                        width: '100px',
+                        render: function (data, type, row) {
+                            return `
+                                <div class="d-flex justify-content-center align-items-center gap-1">
+                                    <a href="javascript:void(0)"
+                                       onclick="editRow(${row.companyPayslipId})"
+                                       class="text-primary fs-6 p-1"
+                                       title="Edit Payslip Profile">
+                                        <i class="fa-solid fa-pen-to-square"></i>
+                                    </a>
+                                    <a href="javascript:void(0)"
+                                       onclick="confirmDelete(() => deleteRow(${row.companyPayslipId}))"
+                                       class="text-danger fs-6 p-1"
+                                       title="Delete Payslip Profile">
+                                        <i class="fa-solid fa-trash"></i>
+                                    </a>
+                                </div>
+                            `;
+                        }
+                    }
+                ],
+                dom:
+                    "<'row align-items-center mb-2'" +
+                        "<'col-sm-6 d-flex align-items-center'l>" +
+                        "<'col-sm-6 d-flex justify-content-end'f>" +
+                    ">" +
+                    "B" +
+                    "rt" +
+                    "<'row align-items-center mt-2'" +
+                        "<'col-sm-5'i>" +
+                        "<'col-sm-7'p>" +
+                    ">",
+                buttons: [
+                    {
+                        extend: 'csvHtml5',
+                        className: 'btn-export-csv d-none',
+                        title: '@Model.Title',
+                        exportOptions: {
+                            columns: ':not(.not-export)'
+                        }
+                    },
+                    {
+                        extend: 'pdfHtml5',
+                        className: 'btn-export-pdf d-none',
+                        title: '@Model.Title',
+                        exportOptions: {
+                            columns: ':not(.not-export)'
+                        }
+                    }
+                ]
+            });
+
+            $('#csv-export').on('click', function () {
+                $('.btn-export-csv').trigger('click');
+            });
+
+            $('#pdf-export').on('click', function () {
+                $('.btn-export-pdf').trigger('click');
+            });
+
+            $('#add-new').on('click', function () {
+                showModal(false);
+            });
+
+            $('#save-button').on('click', function () {
+                savePayslip();
+            });
+        });
+
+        function savePayslip() {
+            const form = $('#PayslipForm')[0];
+
+            if (!form.checkValidity()) {
+                form.classList.add('was-validated');
+                return;
+            }
+
+            const companyName = $('#Item_CompanyName').val().trim();
+            const companyAddress = $('#Item_CompanyAddress').val().trim();
+
+            if (!companyName) {
+                $('#Item_CompanyName').addClass('is-invalid');
+                notify.warning('Company name is required.');
+                return;
+            }
+
+            if (!companyAddress) {
+                $('#Item_CompanyAddress').addClass('is-invalid');
+                notify.warning('Company address is required.');
+                return;
+            }
+
+            const formData = new FormData(form);
+            const saveBtn = $('#save-button');
+            saveBtn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>Saving...');
+
+            $.ajax({
+                type: 'POST',
+                url: '@Url.Action("Add", "Payslip")',
+                data: formData,
+                processData: false,
+                contentType: false,
+                success: function (response) {
+                    if (response.success) {
+                        notify.success(response.message || 'Payslip profile saved successfully.');
+                        $('#main-table').DataTable().ajax.reload(null, false);
+                        closeModal();
+                    } else {
+                        notify.warning(response.message || 'Failed to save Payslip profile.');
+                    }
+                },
+                error: function (xhr) {
+                    if (xhr.status === 401 || xhr.status === 403) return;
+                    notify.error('An error occurred while saving Payslip profile.');
+                },
+                complete: function () {
+                    saveBtn.prop('disabled', false).html('<i class="fa-solid fa-floppy-disk me-1"></i> Save');
+                }
+            });
+        }
+
+        function editRow(id) {
+            if (!id) return;
+
+            $.ajax({
+                type: 'GET',
+                url: '@Url.Action("GetData", "Payslip")',
+                data: { id: id },
+                success: function (data) {
+                    if (!data) {
+                        notify.warning('Payslip profile not found.');
+                        return;
+                    }
+
+                    resetForm();
+                    $('#Item_CompanyPayslipId').val(data.companyPayslipId || 0);
+                    $('#Item_CompanyName').val(data.companyName || '');
+                    $('#Item_CompanyAddress').val(data.companyAddress || '');
+                    $('#Item_PhoneNumber').val(data.phoneNumber || '');
+                    $('#Item_Email').val(data.email || '');
+                    $('#Item_Website').val(data.website || '');
+                    $('#Item_TaxNumber').val(data.taxNumber || '');
+                    $('#Item_LogoFileName').val(data.logoFileName || '');
+                    $('#Item_LogoFilePath').val(data.logoFilePath || '');
+                    $('#Item_IsActive').prop('checked', data.isActive === true);
+                    updateLogoPreview(data.logoFilePath || '');
+                    showModal(true);
+                },
+                error: function (xhr) {
+                    if (xhr.status === 401 || xhr.status === 403) return;
+                    notify.error('Failed to retrieve Payslip profile details.');
+                }
+            });
+        }
+
+        function deleteRow(id) {
+            if (!id) return;
+
+            $.ajax({
+                type: 'DELETE',
+                url: '@Url.Action("Delete", "Payslip")?id=' + encodeURIComponent(id),
+                headers: {
+                    'RequestVerificationToken': $('input[name="__RequestVerificationToken"]').val()
+                },
+                success: function (response) {
+                    if (response.success) {
+                        $('#main-table').DataTable().ajax.reload(null, false);
+                        notify.success(response.message || 'Payslip profile deleted successfully.');
+                    } else {
+                        notify.warning(response.message || 'Failed to delete Payslip profile.');
+                    }
+                },
+                error: function (xhr) {
+                    if (xhr.status === 401 || xhr.status === 403) return;
+                    notify.error('Failed to delete Payslip profile.');
+                }
+            });
+        }
+    </script>
+}
