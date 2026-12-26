@@ -28,13 +28,13 @@ namespace App.Infrastructure.Services.Payroll
             return items.Select(MapToDto).ToList();
         }
 
-        public async Task<PayslipDto?> GetByIdAsync(int id)
+        public async Task<PayslipDto?> GetByIdAsync(Guid id)
         {
             var entity = await _companyProfileRepo.FindAsync(x => x.CompanyProfileId == id);
             return entity == null ? null : MapToDto(entity);
         }
 
-        public async Task<int> DeleteAsync(int id)
+        public async Task<int> DeleteAsync(Guid id)
         {
             var entity = await _companyProfileRepo.FindAsync(x => x.CompanyProfileId == id);
             if (entity == null)
@@ -56,11 +56,14 @@ namespace App.Infrastructure.Services.Payroll
 
         public async Task<PayslipDto> SaveAsync(PayslipDto model)
         {
-            var existing = await _companyProfileRepo.FindAsync(x => x.CompanyProfileId == model.CompanyPayslipId);
+            var existing = model.CompanyPayslipId == Guid.Empty
+                ? null
+                : await _companyProfileRepo.FindAsync(x => x.CompanyProfileId == model.CompanyPayslipId);
             if (existing == null)
             {
                 var entity = new TblCompanyProfile
                 {
+                    CompanyProfileId = model.CompanyPayslipId == Guid.Empty ? Guid.NewGuid() : model.CompanyPayslipId,
                     CompanyName = model.CompanyName,
                     CompanyAddress = model.CompanyAddress,
                     LogoFileName = model.LogoFileName,

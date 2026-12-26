@@ -28,6 +28,15 @@ namespace App.UI.Web.Controllers
         protected string? UserAgent =>
             Request?.Headers.UserAgent.ToString();
 
+        protected bool IsSuperAdmin =>
+            bool.TryParse(User?.FindFirst("IsSuperAdmin")?.Value, out var isSuper) && isSuper;
+
+        protected Guid? CurrentCompanyProfileId =>
+            Guid.TryParse(User?.FindFirst("CompanyProfileId")?.Value, out var id) ? id : null;
+
+        protected Guid? CurrentBranchId =>
+            Guid.TryParse(User?.FindFirst("BranchId")?.Value, out var id) ? id : null;
+
         /// <summary>
         /// Get claim value safely.
         /// </summary>

@@ -8,6 +8,7 @@ using App.Domain.Models.Dto.Payroll;
 using App.Infrastructure.Data;
 using App.Infrastructure.Services.Masters;
 using MapsterMapper;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
@@ -399,9 +400,25 @@ decimal cappedMonthly = Math.Min(monthly, biaya.MaxMonthly);
             if (month < 1 || month > 12)
                 throw new ArgumentOutOfRangeException(nameof(month), "Month must be between 1 and 12.");
 
+            var activeCompanyId = _context.ActiveCompanyProfileId;
+            if (!activeCompanyId.HasValue)
+            {
+                var activeCompanies = await _companyProfileRepo.Query()
+                    .IgnoreQueryFilters()
+                    .Where(c => c.IsActive)
+                    .Select(c => c.CompanyProfileId)
+                    .ToListAsync();
+
+                if (activeCompanies.Count == 1)
+                    activeCompanyId = activeCompanies[0];
+                else
+                    throw new InvalidOperationException("Silakan pilih Company terlebih dahulu pada switcher di header sebelum menjalankan Payroll.");
+            }
+
             var existingRuns = await _payrollRunRepo.GetListAsync(x =>
                 x.PeriodYear == year &&
-                x.PeriodMonth == month);
+                x.PeriodMonth == month &&
+                x.CompanyProfileId == activeCompanyId);
 
             if (existingRuns.Any(x => string.Equals(x.Status, "LOCKED", StringComparison.OrdinalIgnoreCase)))
                 throw new InvalidOperationException($"Payroll periode {month:D2}/{year} sudah berstatus LOCKED dan tidak dapat diproses ulang.");
@@ -424,6 +441,7 @@ decimal cappedMonthly = Math.Min(monthly, biaya.MaxMonthly);
             {
                 run = new TblPayrollRun
                 {
+                    CompanyProfileId = activeCompanyId,
                     PeriodYear = year,
                     PeriodMonth = month,
                     Status = "DRAFT",
@@ -439,6 +457,7 @@ decimal cappedMonthly = Math.Min(monthly, biaya.MaxMonthly);
 
             var employees = await _employeeRepo.GetListAsync(e =>
                 e.IsActive &&
+                e.CompanyProfileId == activeCompanyId &&
                 (!e.HireDate.HasValue || e.HireDate.Value <= periodEnd) &&
                 (!e.ResignDate.HasValue || e.ResignDate.Value >= periodStart));
 
@@ -451,6 +470,8 @@ decimal cappedMonthly = Math.Min(monthly, biaya.MaxMonthly);
                 await _payrollResultRepo.AddAsync(new TblPayrollResult
                 {
                     PayrollRunId = run.Id,
+                    CompanyProfileId = emp.CompanyProfileId ?? activeCompanyId,
+                    BranchId = emp.BranchId,
                     EmployeeId = emp.EmployeeId,
                     BasicSalary = result.BasicSalary,
                     Allowance = result.Allowance,
@@ -555,10 +576,11 @@ decimal cappedMonthly = Math.Min(monthly, biaya.MaxMonthly);
 
             var run = await _payrollRunRepo.FindAsync(x => x.Id == result.PayrollRunId);
             var emp = await _employeeRepo.FindAsync(x => x.EmployeeId == result.EmployeeId);
-            var company = (await _companyProfileRepo.GetListAsync(c => c.IsActive))
-                .OrderByDescending(c => c.CompanyProfileId)
-                .FirstOrDefault()
-                ?? await _companyProfileRepo.GetFirstOrDefaultAsync();
+            var targetCompanyId = result.CompanyProfileId ?? run?.CompanyProfileId ?? emp?.CompanyProfileId;
+            var companyQuery = _companyProfileRepo.Query().IgnoreQueryFilters();
+            var company = targetCompanyId.HasValue
+                ? await companyQuery.FirstOrDefaultAsync(c => c.CompanyProfileId == targetCompanyId.Value)
+                : await companyQuery.Where(c => c.IsActive).OrderByDescending(c => c.CompanyProfileId).FirstOrDefaultAsync();
 
             var empAllowances = await _allowanceRepo.GetListAsync(a => a.EmployeeId == result.EmployeeId && a.IsActive);
             var allowanceMasters = (await _allowanceMasterRepo.GetListAsync())

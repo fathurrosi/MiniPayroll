@@ -106,6 +106,8 @@ namespace App.Infrastructure.Services.Masters
                 if (entityItem == null)
                 {
                     TblBranch item = _mapper.Map<TblBranch>(model);
+                    if (item.Id == Guid.Empty)
+                        item.Id = Guid.NewGuid();
                     item.CreatedDate = DateTime.Now;
                     item.CreatedBy = _userService.Username;
                     var addedEntity = await _BranchRepo.AddAsync(item);

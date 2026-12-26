@@ -37,7 +37,7 @@ namespace App.Infrastructure.Services.Masters
             return _mapper.Map<List<ProfileDto>>(entities);
         }
 
-        public async Task<ProfileDto?> GetByIdAsync(int id)
+        public async Task<ProfileDto?> GetByIdAsync(Guid id)
         {
             var entity = await _profileRepo.GetFirstOrDefaultAsync(x =>
                     x.CompanyProfileId == id);
@@ -47,7 +47,7 @@ namespace App.Infrastructure.Services.Masters
                 : _mapper.Map<ProfileDto>(entity);
         }
 
-        public async Task<int> DeleteAsync(int id)
+        public async Task<int> DeleteAsync(Guid id)
         {
             var entity = await _profileRepo.FindAsync(x =>
                 x.CompanyProfileId == id);
@@ -77,10 +77,14 @@ namespace App.Infrastructure.Services.Masters
         {
             try
             {
-                var existingItem = await _profileRepo.FindAsync(t => t.CompanyProfileId.Equals(model.CompanyProfileId));
+                var existingItem = model.CompanyProfileId == Guid.Empty
+                    ? null
+                    : await _profileRepo.FindAsync(t => t.CompanyProfileId == model.CompanyProfileId);
                 if (existingItem == null)
                 {
                     var item = _mapper.Map<TblCompanyProfile>(model);
+                    if (item.CompanyProfileId == Guid.Empty)
+                        item.CompanyProfileId = Guid.NewGuid();
                     item.CreatedBy = _context.Username;
                     item.CreatedDate = DateTime.Now;
                     var addedItem = await _profileRepo.AddAsync(item);

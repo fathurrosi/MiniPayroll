@@ -125,7 +125,20 @@ namespace App.UI.Web.Controllers
         private async Task SignInUser(string username)
         {
             var user = await _userService.GetByKey(username);
-            var claims = new List<Claim> { new Claim(ClaimTypes.Name, username), };
+            var claims = new List<Claim>
+            {
+                new Claim(ClaimTypes.Name, username),
+                new Claim("IsSuperAdmin", (user?.IsSuperAdmin ?? false).ToString())
+            };
+
+            if (!string.IsNullOrWhiteSpace(user?.Email))
+                claims.Add(new Claim(ClaimTypes.Email, user.Email));
+
+            if (user?.CompanyProfileId.HasValue == true && user.CompanyProfileId.Value != Guid.Empty)
+                claims.Add(new Claim("CompanyProfileId", user.CompanyProfileId.Value.ToString()));
+
+            if (user?.BranchId.HasValue == true && user.BranchId.Value != Guid.Empty)
+                claims.Add(new Claim("BranchId", user.BranchId.Value.ToString()));
 
             var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
 

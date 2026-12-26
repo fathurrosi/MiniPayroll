@@ -4,6 +4,8 @@ namespace App.Domain.Models.Dto.Masters
 {
     public sealed class BranchDto : BaseDto<VwBranchDetail>
     {
+        public Guid Id { get; set; }
+
         [Required(ErrorMessage = "Branch code is required.")]
         [StringLength(20, ErrorMessage = "Branch code cannot exceed 20 characters.")]
         [RegularExpression(@"^[A-Z]+$", ErrorMessage = "Branch code must be uppercase only and contain no spaces.")]
@@ -24,7 +26,7 @@ namespace App.Domain.Models.Dto.Masters
 
         public int BranchHeadEmployeeId { get; set; }
         public string FullName { get; set; }
-        public int CompanyProfileId { get; set; }
+        public Guid CompanyProfileId { get; set; }
 
         public string CompanyName { get; set; }
     }

@@ -221,6 +221,62 @@
                             </div>
                         }
 
+                        @{
+                            bool userIsSuperAdmin = ViewBag.IsSuperAdmin == true;
+                            Guid? userActiveCompanyId = ViewBag.ActiveCompanyId as Guid?;
+                            var userCompanies = ViewBag.Companies as IEnumerable<App.Domain.Models.Dto.Masters.ProfileDto> ?? Enumerable.Empty<App.Domain.Models.Dto.Masters.ProfileDto>();
+                            var userBranches = ViewBag.Branches as IEnumerable<App.Domain.Models.Dto.Masters.BranchDto> ?? Enumerable.Empty<App.Domain.Models.Dto.Masters.BranchDto>();
+                        }
+
+                        <!-- Company -->
+                        <div class="col-md-6">
+                            <label for="Item_CompanyProfileId" class="form-label fw-semibold">Company</label>
+                            @if (userIsSuperAdmin)
+                            {
+                                <select id="Item_CompanyProfileId" name="Item.CompanyProfileId" class="form-select">
+                                    <option value="">-- All / None --</option>
+                                    @foreach (var c in userCompanies)
+                                    {
+                                        <option value="@c.CompanyProfileId">@c.CompanyName</option>
+                                    }
+                                </select>
+                            }
+                            else
+                            {
+                                <input type="hidden" id="Item_CompanyProfileId" name="Item.CompanyProfileId" value="@userActiveCompanyId" />
+                                <input type="text" class="form-control" value="@(userCompanies.FirstOrDefault(c => c.CompanyProfileId == userActiveCompanyId)?.CompanyName ?? "-")" readonly />
+                            }
+                        </div>
+
+                        <!-- Branch -->
+                        <div class="col-md-6">
+                            <label for="Item_BranchId" class="form-label fw-semibold">Branch</label>
+                            <select id="Item_BranchId" name="Item.BranchId" class="form-select">
+                                <option value="">-- All Branches --</option>
+                                @foreach (var b in userBranches)
+                                {
+                                    <option value="@b.Id" data-company="@b.CompanyProfileId">@b.BranchName (@b.BranchCode)</option>
+                                }
+                            </select>
+                        </div>
+
+                        @if (userIsSuperAdmin)
+                        {
+                            <div class="col-md-12">
+                                <div class="form-check form-switch">
+                                    <input type="checkbox"
+                                           id="Item_IsSuperAdmin"
+                                           name="Item.IsSuperAdmin"
+                                           value="true"
+                                           class="form-check-input"
+                                           role="switch" />
+                                    <label for="Item_IsSuperAdmin" class="form-check-label fw-semibold">
+                                        Super Admin (Can view all companies)
+                                    </label>
+                                </div>
+                            </div>
+                        }
+
                     </div>
                 </form>
             </div>
@@ -589,6 +645,11 @@
                     $('#Item_IsActive')
                         .prop('checked', data.isActive === true);
 
+                    // Tenant & SuperAdmin
+                    $('#Item_CompanyProfileId').val(data.companyProfileId || '').trigger('change');
+                    $('#Item_BranchId').val(data.branchId || '');
+                    $('#Item_IsSuperAdmin').prop('checked', data.isSuperAdmin === true);
+
                     // Optional
                     $('#Item_LastLoginDate')
                         .val(data.lastLoginDate);
@@ -641,10 +702,28 @@
             $('#Item_Id').val('0');
             $('#Item_EmployeeCode').val(null).trigger('change');
             $('#Item_IsActive').prop('checked', true);
+            $('#Item_IsSuperAdmin').prop('checked', false);
+            $('#Item_BranchId').val('');
             // ★ FIX: reset Mode ke Create(0) dan enable Username
             $('#Mode').val('0');
             setReadonly(false);
         }
+
+        $('#Item_CompanyProfileId').on('change', function () {
+            const compId = ($(this).val() || '').toLowerCase();
+            $('#Item_BranchId option').each(function () {
+                const optComp = ($(this).data('company') || '').toString().toLowerCase();
+                if (!optComp || !compId || optComp === compId) {
+                    $(this).show();
+                } else {
+                    $(this).hide();
+                }
+            });
+            const selectedOpt = $('#Item_BranchId option:selected');
+            if (selectedOpt.length && selectedOpt.css('display') === 'none') {
+                $('#Item_BranchId').val('');
+            }
+        });
 
         $(document).on('click', '.toggle-password', function () {
 

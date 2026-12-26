@@ -1,4 +1,5 @@
 ﻿using App.Application.Interfaces.Services;
+using App.Application.Interfaces.Services.Masters;
 using App.Domain.Enums;
 using App.Domain.Models;
 using App.Domain.Models.Dto.Settings;
@@ -12,11 +13,21 @@ namespace App.UI.Web.Controllers
     public class UserController : BaseController
     {
         private readonly IUserService _UserService;
+        private readonly IProfileService _profileService;
+        private readonly IBranchService _branchService;
+        private readonly IContextService _contextService;
         private readonly ILogger<UserController> _logger;
-        public UserController(IUserService UserService, ILogger<UserController> logger)
-
+        public UserController(
+            IUserService UserService,
+            IProfileService profileService,
+            IBranchService branchService,
+            IContextService contextService,
+            ILogger<UserController> logger)
         {
             _UserService = UserService;
+            _profileService = profileService;
+            _branchService = branchService;
+            _contextService = contextService;
             _logger = logger;
         }
 
@@ -25,6 +36,10 @@ namespace App.UI.Web.Controllers
         {
             var model = new PageModel<VwUserDto>() { Title = "User" };
             model.Item = new VwUserDto();
+            ViewBag.IsSuperAdmin = _contextService.IsSuperAdmin;
+            ViewBag.ActiveCompanyId = _contextService.ActiveCompanyProfileId;
+            ViewBag.Companies = await _profileService.GetListAsync();
+            ViewBag.Branches = await _branchService.GetListAsync();
             return View(model);
         }
         [HttpPost]

@@ -2,7 +2,63 @@
 @model VwUserDto
 <!--end::Start Navbar Links-->
 <!--begin::End Navbar Links-->
-<ul class="navbar-nav ms-auto">
+<ul class="navbar-nav ms-auto align-items-center">
+    <!--begin::Company Switcher / Badge-->
+    @{
+        bool isSuperAdmin = ViewBag.IsSuperAdmin == true;
+        Guid? activeCompanyId = ViewBag.ActiveCompanyId as Guid?;
+        string activeCompanyName = ViewBag.ActiveCompanyName as string ?? "All Companies";
+        var companies = ViewBag.Companies as IEnumerable<dynamic> ?? Array.Empty<object>();
+        var currentUrl = Context.Request.Path + Context.Request.QueryString;
+    }
+    @if (isSuperAdmin)
+    {
+        <li class="nav-item dropdown me-2">
+            <a class="nav-link dropdown-toggle d-flex align-items-center gap-1 py-1 px-2 rounded border"
+               href="#"
+               data-bs-toggle="dropdown"
+               aria-expanded="false"
+               title="Switch Company Context">
+                <i class="bi bi-building text-primary"></i>
+                <span class="d-none d-md-inline small fw-semibold">@activeCompanyName</span>
+            </a>
+            <ul class="dropdown-menu dropdown-menu-end shadow" style="min-width: 220px;">
+                <li class="dropdown-header small text-uppercase">Company Context</li>
+                <li>
+                    <form asp-controller="Home" asp-action="SetActiveCompany" method="post" class="m-0">
+                        <input type="hidden" name="companyProfileId" value="" />
+                        <input type="hidden" name="returnUrl" value="@currentUrl" />
+                        <button type="submit" class="dropdown-item d-flex align-items-center @(activeCompanyId == null ? "active" : "")">
+                            <i class="bi bi-globe2 me-2"></i> All Companies
+                        </button>
+                    </form>
+                </li>
+                <li><hr class="dropdown-divider" /></li>
+                @foreach (var comp in companies)
+                {
+                    bool isSelected = activeCompanyId.HasValue && activeCompanyId.Value == (Guid)comp.CompanyProfileId;
+                    <li>
+                        <form asp-controller="Home" asp-action="SetActiveCompany" method="post" class="m-0">
+                            <input type="hidden" name="companyProfileId" value="@comp.CompanyProfileId" />
+                            <input type="hidden" name="returnUrl" value="@currentUrl" />
+                            <button type="submit" class="dropdown-item d-flex align-items-center @(isSelected ? "active" : "")">
+                                <i class="bi bi-building me-2"></i> @comp.CompanyName
+                            </button>
+                        </form>
+                    </li>
+                }
+            </ul>
+        </li>
+    }
+    else
+    {
+        <li class="nav-item me-2 d-none d-md-flex align-items-center">
+            <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1">
+                <i class="bi bi-building me-1"></i>@activeCompanyName
+            </span>
+        </li>
+    }
+    <!--end::Company Switcher / Badge-->
     <!--begin::Navbar Search-->
     <li class="nav-item">
         <a class="nav-link" data-widget="navbar-search" href="#" role="button">

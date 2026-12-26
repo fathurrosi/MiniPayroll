@@ -31,7 +31,7 @@ namespace App.Domain.Models.Dto.Masters
 
     public class ProfileDto : BaseDto<TblCompanyProfile>
     {
-        public int CompanyProfileId { get; set; }
+        public Guid CompanyProfileId { get; set; }
 
         [Required]
         public string CompanyName { get; set; }

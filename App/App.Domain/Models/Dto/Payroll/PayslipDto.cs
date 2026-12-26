@@ -8,7 +8,7 @@ namespace App.Domain.Models.Dto.Payroll
 { 
     public class PayslipDto //: BaseDto<TblCompanyPayslip>
     {
-        public int CompanyPayslipId { get; set; }
+        public Guid CompanyPayslipId { get; set; }
 
         [Required]
         public string CompanyName { get; set; }

@@ -7,7 +7,7 @@ namespace App.Domain.Entities;
 
 public partial class TblBranch
 {
-    public int Id { get; set; }
+    public Guid Id { get; set; }
 
     public string BranchCode { get; set; }
 
@@ -17,7 +17,7 @@ public partial class TblBranch
 
     public int? BranchHeadEmployeeId { get; set; }
 
-    public int CompanyProfileId { get; set; }
+    public Guid CompanyProfileId { get; set; }
 
     public bool IsActive { get; set; }
 

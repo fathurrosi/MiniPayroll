@@ -7,7 +7,7 @@ namespace App.Domain.Entities;
 
 public partial class TblCompanyProfile
 {
-    public int CompanyProfileId { get; set; }
+    public Guid CompanyProfileId { get; set; }
 
     public string CompanyName { get; set; }
 

@@ -25,10 +25,10 @@ namespace App.UI.Web.Controllers
             return View(model);
         }
 
-        public async Task<IActionResult> Info(int id)
+        public async Task<IActionResult> Info(Guid id)
         {
             var model = new PageModel<PayslipDto>() { Title = "Payslip" };
-            var item = await _PayslipService.GetByIdAsync(id);
+            var item = id == Guid.Empty ? null : await _PayslipService.GetByIdAsync(id);
             if (item == null)
                 item = new PayslipDto();
             model.Item = item;
@@ -63,7 +63,7 @@ namespace App.UI.Web.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> GetData(int id)
+        public async Task<IActionResult> GetData(Guid id)
         {
             try
             {
@@ -79,9 +79,9 @@ namespace App.UI.Web.Controllers
 
 
         [HttpDelete]
-        public async Task<IActionResult> Delete(int id)
+        public async Task<IActionResult> Delete(Guid id)
         {
-            if (id <= 0)
+            if (id == Guid.Empty)
                 return BadRequest("model ID is required");
 
             try
@@ -103,7 +103,7 @@ namespace App.UI.Web.Controllers
         {
             try
             {
-                if (model.Mode == FormMode.Create)
+                if (model.Mode == FormMode.Create && model.Item.CompanyPayslipId != Guid.Empty)
                 {
                     var existingItem = await _PayslipService.GetByIdAsync(model.Item.CompanyPayslipId);
                     if (existingItem != null) return Json(ActionResponse.Fail($"model {model.Item.CompanyPayslipId} already exist!"));

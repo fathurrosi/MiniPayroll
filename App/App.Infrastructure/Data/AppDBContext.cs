@@ -2,6 +2,7 @@
 #nullable disable
 using System;
 using System.Collections.Generic;
+using App.Application.Interfaces.Services;
 using App.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -9,9 +10,12 @@ namespace App.Infrastructure.Data;
 
 public partial class AppDBContext : DbContext
 {
-    public AppDBContext(DbContextOptions<AppDBContext> options)
+    private readonly IContextService? _contextService;
+
+    public AppDBContext(DbContextOptions<AppDBContext> options, IContextService? contextService = null)
         : base(options)
     {
+        _contextService = contextService;
     }
 
     public virtual DbSet<PayrollPeriod> PayrollPeriods { get; set; }
@@ -288,9 +292,11 @@ public partial class AppDBContext : DbContext
 
         modelBuilder.Entity<TblBranch>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__tbl_Bran__3214EC0734893FD1");
+            entity.HasKey(e => e.Id).HasName("PK_tbl_Branches");
 
             entity.ToTable("tbl_Branches");
+
+            entity.Property(e => e.Id).HasDefaultValueSql("(newid())");
 
             entity.Property(e => e.Address)
                 .HasMaxLength(191)
@@ -313,9 +319,11 @@ public partial class AppDBContext : DbContext
 
         modelBuilder.Entity<TblCompanyProfile>(entity =>
         {
-            entity.HasKey(e => e.CompanyProfileId).HasName("PK__tbl_Comp__0B8C9D499796178F");
+            entity.HasKey(e => e.CompanyProfileId).HasName("PK_tbl_CompanyProfiles");
 
             entity.ToTable("tbl_CompanyProfiles");
+
+            entity.Property(e => e.CompanyProfileId).HasDefaultValueSql("(newid())");
 
             entity.Property(e => e.CompanyAddress)
                 .IsRequired()

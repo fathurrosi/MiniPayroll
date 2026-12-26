@@ -123,6 +123,12 @@ namespace App.Infrastructure.Services.Settings
                 var entityItem = await _userRepo.GetFirstOrDefaultAsync(t => t.Username.Equals(model.Username));
                 TblUser savedUser;
 
+                if (!_context.IsSuperAdmin)
+                {
+                    model.IsSuperAdmin = false;
+                    model.CompanyProfileId = _context.ActiveCompanyProfileId;
+                }
+
                 if (entityItem == null)
                 {
                     // ─── CREATE ───────────────────────────────────────────
@@ -143,6 +149,12 @@ namespace App.Infrastructure.Services.Settings
                     entityItem.Email = model.Email;
                     entityItem.FullName = model.FullName;
                     entityItem.IsActive = model.IsActive;
+                    entityItem.CompanyProfileId = model.CompanyProfileId;
+                    entityItem.BranchId = model.BranchId;
+                    if (_context.IsSuperAdmin)
+                    {
+                        entityItem.IsSuperAdmin = model.IsSuperAdmin;
+                    }
                     entityItem.UpdatedBy = _context.Username;
                     entityItem.UpdatedDate = DateTime.UtcNow;
                     savedUser = await _userRepo.UpdateAsync(entityItem);

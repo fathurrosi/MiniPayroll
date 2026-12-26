@@ -108,6 +108,10 @@ namespace App.Domain.Models.Dto.Settings
         public string? EmployeeCode { get; set; }
         public int? EmployeeId { get; set; }
 
+        public Guid? CompanyProfileId { get; set; }
+        public Guid? BranchId { get; set; }
+        public bool IsSuperAdmin { get; set; }
+
         public List<MenuDto> MenuList { get; set; }
 
         public List<MenuDto> ConfigMenuList { get; set; }
